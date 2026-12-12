@@ -14,6 +14,10 @@
 //! | gz, xz, zst, bz2 (single file) | yes | no | no | no |
 //! | rar 1.5 - 5 (incl. `.partN.rar`, `.r00` sets) | yes | no | no | read (RAR 3 - 5) |
 //! | iso (ISO 9660 + Rock Ridge + Joliet, UDF 1.02 - 2.01) | yes | no | no | no |
+//! | cab, wim, dmg, deb, rpm, msi, vhd(x), squashfs, arj, lzh and more ([`sevenzip::SUFFIXES`]) | yes, through 7-Zip | no | no | as 7-Zip reads them |
+//!
+//! tar.xz and tar.bz2 are written too. Zip and 7z can be written by 7-Zip with the methods our writers lack ([`Method`]), and
+//! [`test_archive`] tests any archive 7-Zip reads. See [`sevenzip`]: the 7-Zip shipped with the app does that part.
 //!
 //! Split volumes (`name.7z.001`, `name.zip.001`, `name.tar.zst.001`, `name.001`, `name.iso.001`)
 //! are read through one chained reader; give the first part (`.001`). The inner format comes from
@@ -53,12 +57,14 @@ mod own;
 pub mod tr;
 mod parwrite;
 mod rar;
+pub mod sevenzip;
 mod volume;
 mod winrar;
 mod zipwrite;
 
 pub use edit::{EditStats, add, create_dir, delete, is_editable, rename};
 pub use volume::volume_set;
+pub use sevenzip::Method;
 pub use winrar::{compress_rar, rar_exe};
 use volume::{open_source, source_len};
 
@@ -180,6 +186,9 @@ pub struct CompressOptions {
     /// Splits the finished archive into parts of this many bytes (`name.zip.001`, `.002`, ...,
     /// as 7-Zip does); an archive that fits in one part stays one file.
     pub volume_size: Option<u64>,
+    /// Zip and 7z only: the compression method. `None`, or the method our own writer uses (LZMA2 for 7z, Deflate for zip), keeps
+    /// our writer; another one is written by 7-Zip ([`sevenzip`]), which must then be there.
+    pub method: Option<Method>,
 }
 
 /// One archive member as shown in the preview list.
@@ -228,6 +237,8 @@ pub enum Format {
     /// Plain tar: nothing is compressed.
     Tar,
     TarGz,
+    TarXz,
+    TarBz2,
 }
 
 impl Format {
@@ -239,6 +250,8 @@ impl Format {
             Format::TarZst => "tar.zst",
             Format::Tar => "tar",
             Format::TarGz => "tar.gz",
+            Format::TarXz => "tar.xz",
+            Format::TarBz2 => "tar.bz2",
         }
     }
 
@@ -276,6 +289,8 @@ enum Kind {
     Bz2,
     Rar,
     Iso,
+    /// A format only 7-Zip reads ([`sevenzip::SUFFIXES`]).
+    SevenZip,
 }
 
 /// (suffix, kind) — longest suffixes first.
@@ -310,9 +325,9 @@ pub fn formats() -> &'static [&'static str] {
     &["zip", "7z", "rar", "iso", "tar", "tar.gz", "tgz", "tar.zst", "tzst", "tar.xz", "txz", "tar.bz2", "tbz2", "tbz", "gz", "xz", "zst", "bz2", "001", "cbz", "cbr", "cb7", "cbt"]
 }
 
-/// Whether `path` has an extension we can read.
+/// Whether `path` has an extension we can read (a format only 7-Zip reads: when 7-Zip is there).
 pub fn is_supported(path: &Path) -> bool {
-    kind_of(path).is_some()
+    kind_of(path).is_some_and(|k| k != Kind::SevenZip || sevenzip::available())
 }
 
 fn file_name_lower(path: &Path) -> String {
@@ -346,6 +361,9 @@ fn kind_of_name(n: &str) -> Option<Kind> {
     }
     if let Some(k) = SUFFIXES.iter().find(|(s, _)| n.len() > s.len() && n.ends_with(s)).map(|(_, k)| *k) {
         return Some(k);
+    }
+    if sevenzip::handles_name(n) {
+        return Some(Kind::SevenZip);
     }
     // Old-style RAR continuation volumes: x.r00, x.r01, ...
     let ext = n.rsplit_once('.').map(|(_, e)| e)?;
@@ -601,7 +619,7 @@ fn open_stream(kind: Kind, path: &Path, counter: Rc<Cell<u64>>) -> Result<Box<dy
         Kind::TarZst | Kind::Zst => Box::new(BufReader::with_capacity(CHUNK, zstd::Decoder::with_buffer(raw)?)),
         Kind::TarXz | Kind::Xz => Box::new(BufReader::with_capacity(CHUNK, lzma_rust2::XzReader::new(raw, true))),
         Kind::TarBz2 | Kind::Bz2 => Box::new(BufReader::with_capacity(CHUNK, bzip2::read::MultiBzDecoder::new(raw))),
-        Kind::Zip | Kind::SevenZ | Kind::Rar | Kind::Iso => unreachable!("not a stream format"),
+        Kind::Zip | Kind::SevenZ | Kind::Rar | Kind::Iso | Kind::SevenZip => unreachable!("not a stream format"),
     })
 }
 
@@ -673,6 +691,7 @@ pub fn list(path: &Path) -> Result<Vec<ArchiveEntry>> {
 pub fn list_with(path: &Path, opts: &Options) -> Result<Vec<ArchiveEntry>> {
     let kind = kind_of(path).with_context(|| crate::tr::tr("Desteklenmeyen arşiv türü: {path}").replace("{path}", &path.display().to_string()))?;
     match kind {
+        Kind::SevenZip => sevenzip::list(path, opts.password.as_deref()),
         Kind::Zip if rarchive::Archive::open(path).is_ok() => {
             // our own reader lists anything with a readable directory (split sets too)
             let a = rarchive::Archive::open(path).map_err(own::map_err)?;
@@ -803,6 +822,11 @@ pub fn needs_password(path: &Path) -> Result<bool> {
             Err(e) => Err(e),
         },
         Kind::Rar => rar::needs_password(path),
+        Kind::SevenZip => match sevenzip::list(path, None) {
+            Ok(entries) => Ok(entries.iter().any(|e| e.encrypted)),
+            Err(e) if e.downcast_ref::<PasswordError>().is_some() => Ok(true),
+            Err(e) => Err(e),
+        },
         _ => Ok(false),
     }
 }
@@ -1056,6 +1080,7 @@ pub fn extract_with(
     }
     let _limit = Limit(MAX_BYTES.with(|m| m.replace(opts.max_bytes.unwrap_or(u64::MAX))));
     match kind {
+        Kind::SevenZip => extract_sevenzip(archive, dest_dir, opts, progress, cancelled),
         Kind::Zip => extract_zip(archive, dest_dir, opts, progress, cancelled),
         Kind::SevenZ => extract_7z(archive, dest_dir, opts, progress, cancelled),
         Kind::Rar => rar::extract(archive, dest_dir, opts, progress, cancelled),
@@ -1063,6 +1088,30 @@ pub fn extract_with(
         k if is_tar(k) => extract_tar(k, archive, dest_dir, opts, progress, cancelled),
         k => extract_single(k, archive, dest_dir, progress, cancelled),
     }
+}
+
+/// A format only 7-Zip reads. 7-Zip cannot stop at a byte count, so [`Options::max_bytes`] is held against the listed sizes first.
+fn extract_sevenzip(
+    archive: &Path,
+    dest: &Path,
+    opts: &Options,
+    progress: &mut dyn FnMut(Progress),
+    cancelled: &dyn Fn() -> bool,
+) -> Result<ExtractStats> {
+    let password = opts.password.as_deref();
+    let entries = sevenzip::list(archive, password)?;
+    let stats = sevenzip::stats(&entries, &opts.only);
+    if opts.max_bytes.is_some_and(|max| stats.bytes > max) {
+        return Err(too_big());
+    }
+    sevenzip::extract(archive, dest, password, &opts.only, stats.bytes, progress, cancelled)?;
+    Ok(stats)
+}
+
+/// Tests an archive with 7-Zip (`7z t`): every member is decoded and its checksum compared; nothing is written. Any format 7-Zip
+/// reads, split sets from their first part. Fails with a [`PasswordError`] when a password is needed or wrong.
+pub fn test_archive(archive: &Path, opts: &Options, progress: &mut dyn FnMut(Progress), cancelled: &dyn Fn() -> bool) -> Result<()> {
+    sevenzip::test(archive, opts.password.as_deref(), progress, cancelled)
 }
 
 fn extract_zip(
@@ -1535,12 +1584,18 @@ pub fn compress_with(
     let total: u64 = items.iter().map(|i| i.size).sum();
     let mut ctx = CompressCtx { progress, cancelled, done: 0, total, last_emit: 0, was_cancelled: false, current: String::new() };
 
-    let res = match format {
-        Format::Zip => write_zip(&items, &part, level, password, &mut ctx),
-        Format::SevenZ => write_7z(&items, &part, level, password, opts.dict_size, &mut ctx),
-        Format::TarZst => write_tar_zst(&items, &part, level, &mut ctx),
-        Format::Tar => write_tar(&items, &part, &mut ctx),
-        Format::TarGz => write_tar_gz(&items, &part, level, &mut ctx),
+    let by_7zip = opts.method.filter(|m| !m.is_native(format));
+    let res = match by_7zip {
+        Some(method) => write_with_7zip(sources, &part, format, level, method, password, opts.dict_size, &mut ctx),
+        None => match format {
+            Format::Zip => write_zip(&items, &part, level, password, &mut ctx),
+            Format::SevenZ => write_7z(&items, &part, level, password, opts.dict_size, &mut ctx),
+            Format::TarZst => write_tar_zst(&items, &part, level, &mut ctx),
+            Format::Tar => write_tar(&items, &part, &mut ctx),
+            Format::TarGz => write_tar_gz(&items, &part, level, &mut ctx),
+            Format::TarXz => write_tar_xz(&items, &part, level, &mut ctx),
+            Format::TarBz2 => write_tar_bz2(&items, &part, level, &mut ctx),
+        },
     };
     match res {
         Ok(()) => {
@@ -1908,6 +1963,53 @@ fn write_tar_gz(items: &[Item], part: &Path, level: u32, ctx: &mut CompressCtx) 
         tar_put(&mut tb, item, ctx)?;
     }
     tb.into_inner()?.finish()?.flush()?;
+    Ok(())
+}
+
+fn write_tar_xz(items: &[Item], part: &Path, level: u32, ctx: &mut CompressCtx) -> Result<()> {
+    let enc = lzma_rust2::XzWriter::new(BufWriter::with_capacity(CHUNK, create_part(part)?), lzma_rust2::XzOptions::with_preset(level.min(9)))?;
+    let mut tb = tar::Builder::new(enc);
+    for item in items {
+        tar_put(&mut tb, item, ctx)?;
+    }
+    tb.into_inner()?.finish()?.flush()?;
+    Ok(())
+}
+
+fn write_tar_bz2(items: &[Item], part: &Path, level: u32, ctx: &mut CompressCtx) -> Result<()> {
+    // (bzip2 has levels 1 to 9: "store" is its fastest)
+    let enc = bzip2::write::BzEncoder::new(BufWriter::with_capacity(CHUNK, create_part(part)?), bzip2::Compression::new(level.clamp(1, 9)));
+    let mut tb = tar::Builder::new(enc);
+    for item in items {
+        tar_put(&mut tb, item, ctx)?;
+    }
+    tb.into_inner()?.finish()?.flush()?;
+    Ok(())
+}
+
+/// A zip or 7z with a method our writers do not have, written by 7-Zip into `part` (the caller renames or splits it as for ours).
+#[allow(clippy::too_many_arguments)]
+fn write_with_7zip(
+    sources: &[PathBuf],
+    part: &Path,
+    format: Format,
+    level: u32,
+    method: Method,
+    password: Option<&str>,
+    dict_size: Option<u64>,
+    ctx: &mut CompressCtx,
+) -> Result<()> {
+    let mut switches = sevenzip::write_switches(format, level, method, password)?;
+    if let (Format::SevenZ, Some(d)) = (format, dict_size) {
+        switches.push(format!("-md{d}b"));
+    }
+    // (7-Zip adds to an archive that is there: the part must be new)
+    let _ = fs::remove_file(part);
+    let total = ctx.total;
+    let cancelled = ctx.cancelled;
+    let progress = &mut *ctx.progress;
+    sevenzip::compress(sources, part, &switches, total, progress, cancelled)?;
+    ctx.done = total;
     Ok(())
 }
 

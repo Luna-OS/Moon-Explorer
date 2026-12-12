@@ -1834,12 +1834,18 @@ fn extract_menu(items: &[PathBuf]) -> Vec<Item> {
         format!("{} {}\\", t!("Klasöre çıkar:"), items.first().map(|i| crate::ops::archive_stem(i)).unwrap_or_default())
     };
     let pick = list.clone();
-    vec![
+    let mut out = vec![
         act(t!("Buraya çıkar").to_string(), L::FolderDown, ExtractTo::Here),
         act(t!("Akıllı çıkar").to_string(), L::Zap, ExtractTo::Smart),
         act(named, L::FolderInput, ExtractTo::Named),
         Item::action(t!("Şuraya çıkar…"), icon(L::FolderSearch), move |_, cx| crate::status_center::extract_pick(cx, pick.clone())),
-    ]
+    ];
+    // (as in Moon Zip: the test is 7-Zip's, offered when the 7-Zip that comes with the app is there)
+    if rf_archive::sevenzip::available() {
+        let test = list.clone();
+        out.push(Item::action(t!("Arşivi test et"), icon(L::ShieldCheck), move |_, cx| crate::status_center::test_archives(cx, test.clone())));
+    }
+    out
 }
 
 /// What a click on "Sıkıştır" makes: `None` when it only opens the submenu (or RAR is chosen and WinRAR is gone).
@@ -1881,7 +1887,9 @@ fn create_archive_dialog(items: Vec<PathBuf>, window: &mut Window, cx: &mut App)
     let Some((dir, stem)) = archive_stem(&items) else { return };
     let count = items.len();
     let format = std::rc::Rc::new(std::cell::Cell::new(0usize));
-    let level = std::rc::Rc::new(std::cell::Cell::new(2usize));
+    // (Normal: the levels are COMPRESS_LEVELS)
+    let level = std::rc::Rc::new(std::cell::Cell::new(3usize));
+    let method = std::rc::Rc::new(std::cell::Cell::new(0usize));
     let protect = std::rc::Rc::new(std::cell::Cell::new(0usize));
     let split = std::rc::Rc::new(std::cell::Cell::new(0usize));
     let dict = std::rc::Rc::new(std::cell::Cell::new(0usize));
@@ -1891,16 +1899,19 @@ fn create_archive_dialog(items: Vec<PathBuf>, window: &mut Window, cx: &mut App)
         ("7z", Some(rf_archive::Format::SevenZ)),
         ("tar.zst", Some(rf_archive::Format::TarZst)),
         ("tar.gz", Some(rf_archive::Format::TarGz)),
+        ("tar.xz", Some(rf_archive::Format::TarXz)),
+        ("tar.bz2", Some(rf_archive::Format::TarBz2)),
         ("tar", Some(rf_archive::Format::Tar)),
     ];
     if crate::archive_view::winrar().is_some() {
         formats.push(("RAR", None));
     }
-    let choices = vec![
+    let mut choices = vec![
         Choice { label: t!("Biçim").into(), options: formats.iter().map(|(n, _)| SharedString::from(*n)).collect(), selected: format.clone() },
+        // the six levels of 7-Zip and Moon Zip: store, fastest, fast, normal, maximum, ultra
         Choice {
             label: t!("Sıkıştırma düzeyi").into(),
-            options: vec![t!("Yok").into(), t!("Hızlı").into(), t!("Normal").into(), t!("En yüksek").into()],
+            options: vec![t!("Yok").into(), t!("En hızlı").into(), t!("Hızlı").into(), t!("Normal").into(), t!("Yüksek").into(), t!("En yüksek").into()],
             selected: level.clone(),
         },
         // ZIP: AES-256; 7z: AES-256 with encrypted names
@@ -1917,6 +1928,15 @@ fn create_archive_dialog(items: Vec<PathBuf>, window: &mut Window, cx: &mut App)
             selected: dict.clone(),
         },
     ];
+    // The method, as in Moon Zip: the methods our writers lack are written by the 7-Zip that comes with the app, so they are offered
+    // only when it is there. "Automatic" is the format's own (LZMA2 for 7z, Deflate for ZIP).
+    if rf_archive::sevenzip::available() {
+        choices.push(Choice {
+            label: t!("Yöntem (7z / ZIP)").into(),
+            options: std::iter::once(SharedString::from(t!("Otomatik"))).chain(COMPRESS_METHODS.iter().map(|m| SharedString::from(m.name()))).collect(),
+            selected: method.clone(),
+        });
+    }
     let create = Button::new(t!("Oluştur"), Kind::Primary, move |name, window, cx| {
         let name = name.unwrap_or_default();
         let name = name.trim();
@@ -1926,8 +1946,9 @@ fn create_archive_dialog(items: Vec<PathBuf>, window: &mut Window, cx: &mut App)
         if name.contains(['\\', '/', ':', '*', '?', '"', '<', '>', '|']) {
             return Err(t!("Ad şu karakterleri içeremez: \\ / : * ? \" < > |").into());
         }
-        let lvl = [0, 1, 5, 9][level.get().min(3)];
+        let lvl = COMPRESS_LEVELS[level.get().min(COMPRESS_LEVELS.len() - 1)];
         let fmt = formats.get(format.get()).and_then(|f| f.1);
+        let chosen_method = method.get().checked_sub(1).and_then(|i| COMPRESS_METHODS.get(i)).copied();
         let volume_size = split.get().checked_sub(1).and_then(|i| SPLIT_SIZES.get(i)).map(|s| s.1);
         let dict_size = dict.get().checked_sub(1).and_then(|i| DICT_SIZES.get(i)).map(|s| s.1);
         let Some(fmt) = fmt else {
@@ -1945,8 +1966,13 @@ fn create_archive_dialog(items: Vec<PathBuf>, window: &mut Window, cx: &mut App)
             }
             return Ok(());
         };
+        if let Some(m) = chosen_method
+            && !rf_archive::Method::for_format(fmt).contains(&m)
+        {
+            return Err(t!("Bu yöntem bu biçimle kullanılamaz").into());
+        }
         let dest = dir.join(format!("{name}.{}", fmt.extension()));
-        let opts = rf_archive::CompressOptions { password: None, dict_size, volume_size };
+        let opts = rf_archive::CompressOptions { password: None, dict_size, volume_size, method: chosen_method };
         if protect.get() == 1 {
             if !fmt.encrypts() {
                 return Err(t!("tar biçimleri parola desteklemez; ZIP ya da 7z seçin").into());
@@ -1976,6 +2002,18 @@ fn create_archive_dialog(items: Vec<PathBuf>, window: &mut Window, cx: &mut App)
 }
 
 /// "Split into parts" sizes: e-mail attachments, a CD, FAT32's file limit (4 GB less 1 MB).
+/// The compression levels the dialog offers (store, fastest, fast, normal, maximum, ultra), as 7-Zip numbers them.
+const COMPRESS_LEVELS: [u32; 6] = [0, 1, 3, 5, 7, 9];
+/// The methods the dialog offers after "Automatic"; each fits zip, 7z or both (`rf_archive::Method::for_format`).
+const COMPRESS_METHODS: [rf_archive::Method; 6] = [
+    rf_archive::Method::Lzma2,
+    rf_archive::Method::Lzma,
+    rf_archive::Method::Ppmd,
+    rf_archive::Method::Bzip2,
+    rf_archive::Method::Deflate,
+    rf_archive::Method::Deflate64,
+];
+
 const SPLIT_SIZES: &[(&str, u64)] = &[("25 MB", 25 << 20), ("100 MB", 100 << 20), ("700 MB", 700 << 20), ("1 GB", 1 << 30), ("4 GB", (4 << 30) - (1 << 20))];
 const DICT_SIZES: &[(&str, u64)] = &[("1 MB", 1 << 20), ("16 MB", 16 << 20), ("64 MB", 64 << 20), ("256 MB", 256 << 20)];
 

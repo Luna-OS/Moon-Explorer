@@ -1544,6 +1544,31 @@ pub fn compress_opts(cx: &mut App, sources: Vec<std::path::PathBuf>, dest: std::
     }, Some(Box::new(move |_, cx: &mut App| reread(cx))));
 }
 
+/// Tests each archive with the 7-Zip that comes with the app (`rf_archive::test_archive`): every member is decoded and checked,
+/// nothing is written. Each archive is an operation of its own, which ends with "no errors" or 7-Zip's error.
+pub fn test_archives(cx: &mut App, archives: Vec<std::path::PathBuf>) {
+    for archive in archives {
+        let name = rf_core::history::display_name(&archive);
+        let title = format!("{} {name}", t!("Test ediliyor:"));
+        let id = std::rc::Rc::new(std::cell::Cell::new(0u64));
+        let done_id = id.clone();
+        let done: OnDone = Box::new(move |ok, cx: &mut App| {
+            if ok {
+                set_result(cx, done_id.get(), Some(t!("{name}: hata yok").replace("{name}", &name)), None);
+            }
+        });
+        id.set(start_with_id(cx, title, move |t| {
+            let cancel = t.cancel.clone();
+            let mut prog = archive_progress(&t);
+            match rf_archive::test_archive(&archive, &rf_archive::Options::default(), &mut prog, &|| cancel.load(Ordering::Relaxed)) {
+                Ok(()) => Ok(true),
+                Err(e) if e.downcast_ref::<rf_archive::Cancelled>().is_some() => Ok(false),
+                Err(e) => Err(e),
+            }
+        }, Some(done)));
+    }
+}
+
 /// RAR through WinRAR's Rar.exe (`level` 0…9).
 pub fn compress_rar(cx: &mut App, sources: Vec<std::path::PathBuf>, dest: std::path::PathBuf, level: u32, password: Option<String>) {
     let title = format!("{} {} → {}", t!("Sıkıştırılıyor:"), named(&sources), short(&dest));

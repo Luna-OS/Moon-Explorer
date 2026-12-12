@@ -3122,4 +3122,13 @@ pub const EN: &[(&str, &str)] = &[
     ("Sign-in cancelled. Refresh to try again.", "Sign-in cancelled. Refresh to try again."),
     ("SFTP connection", "SFTP connection"),
     ("invalid SFTP address", "invalid SFTP address"),
+    ("7-Zip bulunamadı: bu iş için Moon Explorer'ın yanındaki 7-Zip gerekiyor", "7-Zip was not found: this needs the 7-Zip that comes with Moon Explorer"),
+    ("7-Zip çalıştırılamadı: {err}", "7-Zip could not be started: {err}"),
+    ("7-Zip hata verdi: {msg}", "7-Zip reported an error: {msg}"),
+    ("Bu yöntem bu biçimle kullanılamaz", "This method can't be used with this format"),
+    ("En hızlı", "Fastest"),
+    ("Yöntem (7z / ZIP)", "Method (7z / ZIP)"),
+    ("Arşivi test et", "Test archive"),
+    ("Test ediliyor:", "Testing:"),
+    ("{name}: hata yok", "{name}: no errors"),
 ];
