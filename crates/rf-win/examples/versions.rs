@@ -1,6 +1,6 @@
-//! Two builds of rustyfiles (and File Explorer) opening the same folder, measured the same way as
+//! Two builds of Moon Explorer (and File Explorer) opening the same folder, measured the same way as
 //! the speed test, taking turns: `cargo run --release -p rf-win --example versions --
-//! <folder> <runs> <label=exe>...`. Each rustyfiles starts as an extra instance with its own
+//! <folder> <runs> <label=exe>...`. Each Moon Explorer starts as an extra instance with its own
 //! settings folder (the user's settings and running app are left alone).
 
 use std::path::PathBuf;

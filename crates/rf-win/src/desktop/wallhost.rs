@@ -2,7 +2,7 @@
 //! (Wallpaper Engine, Lively Wallpaper, Sucrose, Rainmeter) the `Progman` / `WorkerW` window
 //! hierarchy they expect when Explorer is not running, without calling `SetShellWindow`.
 //!
-//! WHY NOT `SetShellWindow`: rustyfiles' shell mode detection (`shellhost::mode`), `rf-shellguard`,
+//! WHY NOT `SetShellWindow`: Moon Explorer's shell mode detection (`shellhost::mode`), `rf-shellguard`,
 //! and Explorer recovery rely on `GetShellWindow()` staying null while no Explorer shell owns it.
 //! Wallpaper apps discover the desktop layer through `FindWindowW("Progman", ...)` and the
 //! `0x052C` ("spawn WorkerW") message rather than `GetShellWindow()`.

@@ -1,6 +1,6 @@
 # rustdecoder
 
-rustyfiles' own video engine, replacing FilmCraft in DirectLook and the preview pane.
+Moon Explorer's own video engine, replacing FilmCraft in DirectLook and the preview pane.
 
 ## Why
 

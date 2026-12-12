@@ -1,4 +1,4 @@
-# The window switcher (`rf_win::switcher`, `rustyfiles --switcher-preview`)
+# The window switcher (`rf_win::switcher`, `Moon Explorer --switcher-preview`)
 
 Windows' own Alt+Tab, Task View and Snap flyout live in `explorer.exe` and go with it, so a shell has to bring a switcher. This one
 is a model (what is listed, in what order), a chord (the keys), a layout (where the cards go), a window (a glass panel with one card
@@ -16,7 +16,7 @@ set RUSTYFILES_CONFIG_DIR=%TEMP%\rf-switcher-test
 set RUSTYFILES_MULTI_INSTANCE=1
 set RUSTYFILES_MUTE=1
 set RUST_LOG=warn,rf_app::shell::switcher=info
-rustyfiles.exe --switcher-preview
+moon-explorer.exe --switcher-preview
 ```
 
 It opens once, as if Alt+Tab had been pressed (the card of the window used before the current one is selected; when the window in

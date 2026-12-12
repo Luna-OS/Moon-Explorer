@@ -1,12 +1,12 @@
-//! Add-ons: separate programs rustyfiles can install on the user's click and talk to (the first: HyperDownload, the download
-//! manager, `gelenmedya/hyperdownload`). An add-on is never code loaded into rustyfiles: it is a program of its own in its own
+//! Add-ons: separate programs Moon Explorer can install on the user's click and talk to (the first: HyperDownload, the download
+//! manager, `gelenmedya/hyperdownload`). An add-on is never code loaded into Moon Explorer: it is a program of its own in its own
 //! folder, so its licence and its crashes stay apart.
 //!
-//! WHERE THEY COME FROM. The list is `addons.json` in rustyfiles' own repository: each add-on's version and, for each processor,
+//! WHERE THEY COME FROM. The list is `addons.json` in Moon Explorer's own repository: each add-on's version and, for each processor,
 //! the URL of its zip (a GitHub release of the add-on's repository) and that zip's SHA-256. A zip whose SHA-256 is not the listed one
 //! is not installed. Nothing is downloaded until the user clicks Install or Update.
 //!
-//! WHERE THEY GO. `<local data>\addons\<id>\<version>\` (local data: `%LOCALAPPDATA%\rustyfiles`, or the portable copy's own
+//! WHERE THEY GO. `<local data>\addons\<id>\<version>\` (local data: `%LOCALAPPDATA%\moon-explorer`, or the portable copy's own
 //! `data` folder), with `<local data>\addons\<id>\installed.json` naming the version that is in use. An update unpacks the new
 //! version beside the old one and then switches `installed.json`, so a failed update leaves the old one working.
 //!
@@ -18,7 +18,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-pub const MANIFEST_URL: &str = "https://raw.githubusercontent.com/gelenmedya/rustyfiles/main/addons.json";
+pub const MANIFEST_URL: &str = "https://raw.githubusercontent.com/Luna-OS/Moon-Explorer/main/addons.json";
 
 #[derive(Clone, Debug, Deserialize)]
 pub struct Manifest {

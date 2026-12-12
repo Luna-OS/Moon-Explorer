@@ -145,7 +145,7 @@ optional = true
 
 [dependencies.ureq]
 version = "3.4"
-# rustyfiles: the platform verifier (Windows certificate store), see src/download.rs
+# Moon Explorer: the platform verifier (Windows certificate store), see src/download.rs
 features = ["platform-verifier"]
 
 [dependencies.url]

@@ -195,7 +195,7 @@ pub enum BgCmd {
 /// Daha fazla seçenek göster >
 /// ```
 ///
-/// Nothing else is at the top level: size, arrangement and the icons' switch are in Görünüm, "open in rustyfiles" is the first entry of
+/// Nothing else is at the top level: size, arrangement and the icons' switch are in Görünüm, "open in Moon Explorer" is the first entry of
 /// "more options".
 pub fn background_menu(ctx: &BgCtx) -> Vec<Row<BgCmd>> {
     use BgCmd::*;
@@ -558,7 +558,7 @@ mod tests {
     }
 
     #[test]
-    fn open_in_rustyfiles_is_the_first_of_more_options_and_only_with_a_folder() {
+    fn open_in_moon_explorer_is_the_first_of_more_options_and_only_with_a_folder() {
         let with = BgCtx { has_folder: true, ..Default::default() };
         let without = BgCtx { has_folder: false, ..Default::default() };
         assert_eq!(more_prefix(&with), [BgCmd::OpenInRustyfiles]);

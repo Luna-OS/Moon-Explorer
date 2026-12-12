@@ -2162,7 +2162,7 @@ fn reload(cx: &mut App) {
 /// may be the one that writes the file. A host that only obeys the message then stays for good, with the switch off and Windows'
 /// taskbar hidden, and nothing short of Task Manager ends it. The settings file is what the switch IS, and the host reads it anyway
 /// (told to, and every 5 s by itself): when it says off, the host goes.
-/// A host that was STARTED with the switch off (by hand, `rustyfiles.exe --dock`, as the dock was tried before it had a switch) is
+/// A host that was STARTED with the switch off (by hand, `moon-explorer.exe --dock`, as the dock was tried before it had a switch) is
 /// not stopped by a file that still says off: it stops once the switch has been on and goes off.
 pub fn switch_stops(was_on: bool, now_on: bool) -> bool {
     was_on && !now_on
@@ -2216,7 +2216,7 @@ fn apply_reloaded(fresh: Option<Settings>, stamp: Option<SystemTime>, cx: &mut A
     fresh.apply_side_effects();
     let new = Prefs::of(&fresh);
     cx.set_global(fresh);
-    // the accent the user chose for rustyfiles is the dock's too: its colours are read again when it changed
+    // the accent the user chose for Moon Explorer is the dock's too: its colours are read again when it changed
     if let Some(env) = cx.try_global::<Env>()
         && env.accent != rf_win::accent::color()
     {
@@ -2570,7 +2570,7 @@ pub fn run(messages: Option<UnboundedReceiver<String>>, cx: &mut App) {
     }
     // (one line per start, for reading a slow sign-in from the log: see `dock::control::start_early`)
     log::info!(
-        target: "rustyfiles::start",
+        target: "moon_explorer::start",
         "dock: its islands were opened {} ms after its process was created{}",
         rf_win::process_age_ms(),
         rf_win::explorer_age_ms().map_or(String::new(), |ms| format!(", {ms} ms after Explorer's"))
@@ -2698,7 +2698,7 @@ pub fn run(messages: Option<UnboundedReceiver<String>>, cx: &mut App) {
     })
     .detach();
 
-    // messages from the main rustyfiles (and from a second `--dock`): stop, reload
+    // messages from the main Moon Explorer (and from a second `--dock`): stop, reload
     if let Some(mut messages) = messages {
         cx.spawn(async move |cx| {
             while let Some(line) = messages.next().await {
@@ -2786,7 +2786,7 @@ pub fn run(messages: Option<UnboundedReceiver<String>>, cx: &mut App) {
     })
     .detach();
 
-    // the settings file, for edits made by hand or by a rustyfiles that could not reach us
+    // the settings file, for edits made by hand or by a Moon Explorer that could not reach us
     cx.spawn(async move |cx| {
         loop {
             cx.background_executor().timer(Duration::from_secs(5)).await;

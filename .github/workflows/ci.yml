@@ -40,6 +40,16 @@ jobs:
           save-if: false
       - name: Release build
         run: cargo build --release -p rf-app -p rf-dialog
+      # the build to try from the pull request (Actions > the run > Artifacts): unzip it and start moon-explorer.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: moon-explorer-x64
+          path: |
+            target/release/moon-explorer.exe
+            target/release/directlook.exe
+            target/release/moon_explorer_dialog.dll
+            LICENSE
+          if-no-files-found: error
 
   build-arm64:
     # Windows on ARM: cross-compiled on the x64 runner, so it is built but not tested (the tests above cover the shared code).
@@ -58,14 +68,14 @@ jobs:
         run: cargo build --release --locked --target aarch64-pc-windows-msvc -p rf-app -p rf-dialog -p rf-shellguard -p rf-elevate -p rf-launcher
       - uses: actions/upload-artifact@v4
         with:
-          name: rustyfiles-arm64
+          name: moon-explorer-arm64
           path: |
-            target/aarch64-pc-windows-msvc/release/rustyfiles.exe
+            target/aarch64-pc-windows-msvc/release/moon-explorer.exe
             target/aarch64-pc-windows-msvc/release/directlook.exe
-            target/aarch64-pc-windows-msvc/release/rustyfiles-shellguard.exe
-            target/aarch64-pc-windows-msvc/release/rustyfiles-elevated.exe
-            target/aarch64-pc-windows-msvc/release/rustyfiles-launcher.exe
-            target/aarch64-pc-windows-msvc/release/rustyfiles_dialog.dll
+            target/aarch64-pc-windows-msvc/release/moon-explorer-shellguard.exe
+            target/aarch64-pc-windows-msvc/release/moon-explorer-elevated.exe
+            target/aarch64-pc-windows-msvc/release/moon-explorer-launcher.exe
+            target/aarch64-pc-windows-msvc/release/moon_explorer_dialog.dll
             LICENSE
           if-no-files-found: error
 

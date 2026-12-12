@@ -895,7 +895,7 @@ mod tests {
         assert_eq!(r.mask.sent(), 2);
     }
 
-    /// rustyfiles is the default file manager and no other key setting is on (issue 44): Win+E alone is taken, the Windows key's tap and
+    /// Moon Explorer is the default file manager and no other key setting is on (issue 44): Win+E alone is taken, the Windows key's tap and
     /// the other chords stay Windows'.
     #[test]
     fn with_win_e_alone_only_win_e_is_taken_and_the_tap_and_win_d_stay_windows() {

@@ -1,4 +1,4 @@
-//! The helper process of the video thumbnails: `rustyfiles.exe --thumb-helper` (the file manager's side and the protocol are in
+//! The helper process of the video thumbnails: `moon-explorer.exe --thumb-helper` (the file manager's side and the protocol are in
 //! `video_thumb`). It decodes a video's first picture on the graphics card and answers with the thumbnail's pixels.
 //!
 //! WHY ITS OWN PROCESS. The release profile aborts on a panic, and a graphics driver can crash outright: whichever of them happens

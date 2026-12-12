@@ -1,4 +1,4 @@
-//! Linux platform layer for rustyfiles.
+//! Linux platform layer for Moon Explorer.
 //!
 //! This crate is compiled as an empty stub on non-Linux targets so that
 //! `cargo test --workspace` on Windows and macOS pays zero cost and pulls no
@@ -81,8 +81,8 @@ mod tests {
     #[test]
     fn default_fm_is_noop_stub() {
         assert!(!default_fm::is_enabled(""));
-        assert!(default_fm::enable("rustyfiles", "").is_err());
-        assert!(default_fm::take_over_folders("rustyfiles", "").is_err());
+        assert!(default_fm::enable("moon-explorer", "").is_err());
+        assert!(default_fm::take_over_folders("moon-explorer", "").is_err());
         assert!(default_fm::disable("").is_ok());
     }
 }

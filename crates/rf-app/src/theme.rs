@@ -1,5 +1,6 @@
-//! rustyfiles palette: Windows 11 Fluent surfaces + SwiftUI-like softness
-//! (rounded corners, gentle fills, calm secondary text).
+//! Moon Explorer palette: the Moon night sky (night blues, lavender accent, cream text) and its day
+//! counterpart, the same values as the Moon apps' design tokens (MoonDisk, MoonTask, Moon Browser), drawn
+//! on Windows 11 surfaces with rounded corners and gentle fills.
 
 use gpui_kit::*;
 use gpui_kit::prelude::FluentBuilder as _;
@@ -55,13 +56,10 @@ fn hexa(c: u32, a: f32) -> Hsla {
 /// Windows' accent palette as last read (`None`: not read yet). Read again when Windows says it changed ([`follow_system_accent`]).
 static WINDOWS_ACCENT: std::sync::Mutex<Option<Option<rf_win::accent::AccentPalette>>> = std::sync::Mutex::new(None);
 
-/// The accent palette the app wears: the colour the user chose for rustyfiles (Settings > Appearance), else the user's Windows
-/// accent palette.
+/// The accent palette the app wears: the colour the user chose for Moon Explorer (Settings > Appearance), else none, and the Moon
+/// lavender is used. Unlike Windows' own apps the accent does not follow Windows: the lavender is part of the Moon look.
 fn system_accent() -> Option<rf_win::accent::AccentPalette> {
-    match rf_win::accent::override_color() {
-        Some(c) => Some(rf_win::accent::from_color(c)),
-        None => *WINDOWS_ACCENT.lock().unwrap_or_else(|e| e.into_inner()).get_or_insert_with(rf_win::accent::system_palette),
-    }
+    rf_win::accent::override_color().map(rf_win::accent::from_color)
 }
 
 /// Reads Windows' accent palette again; true when it is not the one the app wore.
@@ -108,32 +106,33 @@ impl Palette {
     // selection is a quiet neutral fill plus an accent pill (see `selection_pill`), and the
     // accent is the user's own Windows accent color.
     pub fn light() -> Self {
-        let accent = system_accent().map(|a| a.dark1()).unwrap_or(0x005FB8);
+        // The Moon day theme: a pale lavender page, violet ink and a deep lavender accent.
+        let accent = system_accent().map(|a| a.dark1()).unwrap_or(0x5B4BC4);
         Self {
             dark: false,
-            window_bg: hexa(0xF3F3F3, 0.30),
-            titlebar_bg: hexa(0xEBEBEB, 0.0),
+            window_bg: hexa(0xF5F2FB, 0.86),
+            titlebar_bg: hexa(0xECE7F7, 0.0),
             sidebar_bg: hexa(0xFFFFFF, 0.0),
-            content_bg: hexa(0xFFFFFF, 0.50),
+            content_bg: hexa(0xFFFFFF, 0.62),
             address_bg: hexa(0x000000, 0.0),
             toolbar_bg: hexa(0x000000, 0.0),
-            card_bg: hex(0xF9F9F9),
-            bar_bg: hexa(0xF9F9F9, 0.0),
-            tile_bg: hexa(0xFFFFFF, 0.70),
-            tile_hover: hexa(0xF9F9F9, 0.50),
-            border: hexa(0x000000, 0.07),
-            divider: hexa(0x000000, 0.07),
-            text: hexa(0x000000, 0.90),
-            text_secondary: hexa(0x000000, 0.62),
-            text_tertiary: hexa(0x000000, 0.45),
+            card_bg: hex(0xFFFFFF),
+            bar_bg: hexa(0xFFFFFF, 0.0),
+            tile_bg: hexa(0xFFFFFF, 0.78),
+            tile_hover: hexa(0xF7F4FD, 0.70),
+            border: hexa(0x3B2E6B, 0.16),
+            divider: hexa(0x3B2E6B, 0.10),
+            text: hexa(0x1C1733, 0.96),
+            text_secondary: hexa(0x1C1733, 0.64),
+            text_tertiary: hexa(0x1C1733, 0.42),
             accent: hex(accent),
             accent_text: hex(0xFFFFFF),
-            hover: hexa(0x000000, 0.04),
-            pressed: hexa(0x000000, 0.07),
-            selection: hexa(0x000000, 0.06),
+            hover: hexa(0x3B2E6B, 0.05),
+            pressed: hexa(0x3B2E6B, 0.09),
+            selection: hexa(0x7D6DE0, 0.14),
             selection_border: hexa(accent, 0.55),
-            tab_active: hexa(0xFFFFFF, 0.70),
-            danger: hex(0xC42B1C),
+            tab_active: hexa(0xF7F4FD, 0.92),
+            danger: hex(0xC2323D),
             liquid: false,
         }
     }
@@ -166,37 +165,35 @@ impl Palette {
     }
 
     pub fn dark() -> Self {
-        let accent = system_accent().map(|a| a.light2()).unwrap_or(0x60CDFF);
+        // The Moon night theme: the night-sky blues (night 950 / 900 / 800), cream text and the lavender accent. The window is
+        // nearly opaque night so the Moon look stays the same over any wallpaper; Mica only deepens it.
+        let accent = system_accent().map(|a| a.light2()).unwrap_or(0xD6CFFD);
         Self {
             dark: true,
-            // a neutral wash over Mica: keeps its depth but tames a strongly colored wallpaper
-            // (a red desktop made the whole window look red)
-            window_bg: hexa(0x202020, 0.40),
-            titlebar_bg: hexa(0x1C1C1C, 0.0),
-            sidebar_bg: hexa(0x000000, 0.0),
-            // darker than Fluent's LayerFill (#3A3A3A 30%), close to Explorer's content pane
-            // (~#1B1B1B over Mica): calmer, less desktop tint behind the files
-            content_bg: hexa(0x141414, 0.45),
+            window_bg: hexa(0x0B0920, 0.90),
+            titlebar_bg: hexa(0x0B0920, 0.0),
+            sidebar_bg: hexa(0x141030, 0.55),
+            content_bg: hexa(0x141030, 0.50),
             address_bg: hexa(0x000000, 0.0),
             toolbar_bg: hexa(0x000000, 0.0),
-            card_bg: hex(0x2C2C2C),
-            bar_bg: hexa(0x2C2C2C, 0.0),
-            tile_bg: hexa(0xFFFFFF, 0.0512),
-            tile_hover: hexa(0xFFFFFF, 0.0837),
-            border: hexa(0xFFFFFF, 0.08),
-            divider: hexa(0xFFFFFF, 0.07),
-            text: hexa(0xFFFFFF, 0.94),
-            text_secondary: hexa(0xFFFFFF, 0.70),
-            text_tertiary: hexa(0xFFFFFF, 0.46),
+            card_bg: hex(0x181338),
+            bar_bg: hexa(0x181338, 0.0),
+            tile_bg: hexa(0xB9AEFB, 0.06),
+            tile_hover: hexa(0xB9AEFB, 0.10),
+            border: hexa(0xB9AEFB, 0.18),
+            divider: hexa(0xB9AEFB, 0.12),
+            text: hex(0xFBF7F0),
+            text_secondary: hexa(0xFBF7F0, 0.62),
+            text_tertiary: hexa(0xFBF7F0, 0.40),
             accent: hex(accent),
-            // Fluent: text on a light accent fill is dark
-            accent_text: hexa(0x000000, 0.90),
-            hover: hexa(0xFFFFFF, 0.06),
-            pressed: hexa(0xFFFFFF, 0.10),
-            selection: hexa(0xFFFFFF, 0.085),
+            // text on the light lavender fill is night blue
+            accent_text: hex(0x141030),
+            hover: hexa(0xFFFFFF, 0.05),
+            pressed: hexa(0xFFFFFF, 0.09),
+            selection: hexa(0xB9AEFB, 0.15),
             selection_border: hexa(accent, 0.55),
-            tab_active: hexa(0xFFFFFF, 0.06),
-            danger: hex(0xFF99A4),
+            tab_active: hexa(0x141030, 0.85),
+            danger: hex(0xF28B92),
             liquid: false,
         }
     }
@@ -233,7 +230,7 @@ impl Palette {
         }
         if crate::settings::solid_backdrop() {
             // "Solid" material: Windows 11's plain window color instead of Mica
-            p.window_bg = if p.dark { hex(0x202020) } else { hex(0xF3F3F3) };
+            p.window_bg = if p.dark { hex(0x0B0920) } else { hex(0xF5F2FB) };
         }
         // the user's theme folder: its colours over these (issues 93 and 94)
         crate::themes::apply(&mut p);
@@ -266,7 +263,7 @@ impl Palette {
     /// one the "Solid" material has. For the Open / Save window: it opens over another program's window, and a see-through material showed that program
     /// and the desktop through the file list.
     pub fn matte(mut self) -> Self {
-        self.window_bg = if self.dark { hex(0x202020) } else { hex(0xF3F3F3) };
+        self.window_bg = if self.dark { hex(0x0B0920) } else { hex(0xF5F2FB) };
         self
     }
 }

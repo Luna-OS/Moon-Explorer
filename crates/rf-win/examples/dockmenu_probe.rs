@@ -22,7 +22,7 @@ fn own_pin_file() -> PathBuf {
     let dir = std::env::var_os("RUSTYFILES_CONFIG_DIR")
         .filter(|d| !d.is_empty())
         .map(PathBuf::from)
-        .or_else(|| std::env::var_os("APPDATA").map(|a| PathBuf::from(a).join("rustyfiles")))
+        .or_else(|| std::env::var_os("APPDATA").map(|a| PathBuf::from(a).join("moon-explorer")))
         .unwrap_or_default();
     dir.join(ownpins::FILE)
 }

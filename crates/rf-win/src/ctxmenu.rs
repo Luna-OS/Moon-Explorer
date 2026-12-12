@@ -33,7 +33,7 @@ pub enum MenuOutcome {
     Custom(u32),
     /// "Open file location" on a shortcut whose target is a file or folder on disk: the app shows that target in its own window.
     /// The shell's own command was NOT run: it opens File Explorer itself, which the Explorer catch then closes, so File Explorer
-    /// flashed up for a moment before rustyfiles (Discord, 2026-12-07).
+    /// flashed up for a moment before Moon Explorer (Discord, 2026-12-07).
     OpenLocation(PathBuf),
 }
 
@@ -375,7 +375,7 @@ impl Drop for Session {
 
 thread_local! {
     /// The live shell menus, newest last (each kept until invoked or released; the oldest goes when there are more than
-    /// `MAX_SESSIONS`). More than one: a menu built ahead of a right click (rustyfiles prepares one while the pointer rests on a file)
+    /// `MAX_SESSIONS`). More than one: a menu built ahead of a right click (Moon Explorer prepares one while the pointer rests on a file)
     /// must not be thrown away by the next one built.
     static SESSIONS: std::cell::RefCell<Vec<Session>> = const { std::cell::RefCell::new(Vec::new()) };
 }
@@ -406,7 +406,7 @@ static NEXT_SESSION: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64
 
 /// The folder a command of `target`'s menu runs in, as Explorer gives it: the items' folder, or the folder itself for its empty area.
 /// Without it a command line that works on the current folder ("Run with PowerShell", a script reading files beside it) ran in
-/// rustyfiles' own working folder (issue 290).
+/// Moon Explorer's own working folder (issue 290).
 fn working_dir(target: &ShellTarget) -> Option<PathBuf> {
     match target {
         ShellTarget::Items(items) => items.first().and_then(|p| p.parent()).map(Path::to_path_buf),
@@ -603,7 +603,7 @@ fn build_ex(owner: HWND, target: &ShellTarget, extended: bool, defer: bool) -> a
         // The menu itself is "opened" before it is read, as Windows does for Explorer's (TrackPopupMenu sends WM_INITMENUPOPUP for
         // the top menu too): asked for with CMF_ASYNCVERBSTATE, a command whose state comes later (Notepad++'s "Edit with
         // Notepad++", New+, WPS) is put in greyed out and only takes its real state then. Only the submenus got the message, so on
-        // some PCs those rows stayed grey in rustyfiles while File Explorer's menu had them working (issues 1713, 1793).
+        // some PCs those rows stayed grey in Moon Explorer while File Explorer's menu had them working (issues 1713, 1793).
         init_submenu(cm3.as_ref(), cm2.as_ref(), hmenu, 0);
         let mut deferred = Vec::new();
         let mut items = read_menu(&cm, cm3.as_ref(), cm2.as_ref(), hmenu, 0, defer.then_some(&mut deferred));

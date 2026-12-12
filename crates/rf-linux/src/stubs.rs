@@ -41,7 +41,7 @@ pub mod bench {
     impl AppKind {
         pub fn name(self) -> &'static str {
             match self {
-                AppKind::Rustyfiles => "rustyfiles",
+                AppKind::Rustyfiles => "Moon Explorer",
                 AppKind::Explorer => "Explorer",
                 AppKind::Files => "Files",
                 AppKind::FilePilot => "File Pilot",
@@ -256,7 +256,7 @@ pub mod ctxmenu {
 pub mod default_fm {
     use std::path::PathBuf;
 
-    pub const APP_NAME: &str = "rustyfiles";
+    pub const APP_NAME: &str = "moon-explorer";
     pub const CLASSES: &str = "";
 
     #[derive(Debug, Clone)]
@@ -285,7 +285,7 @@ pub mod desktop {}
 
 pub mod dialog_reg {
     pub const CLASSES: &str = "";
-    pub const DLL_NAME: &str = "rustyfiles_dialog.so";
+    pub const DLL_NAME: &str = "moon_explorer_dialog.so";
     pub fn is_enabled(_classes: &str) -> bool { false }
     pub fn any_ours(_classes: &str) -> bool { false }
     pub fn enable(_dll: &str, _classes: &str) -> anyhow::Result<()> { Ok(()) }

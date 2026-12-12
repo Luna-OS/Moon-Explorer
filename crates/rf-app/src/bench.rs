@@ -1,9 +1,9 @@
-//! The speed test in Settings: rustyfiles against the other file managers on this machine, and
+//! The speed test in Settings: Moon Explorer against the other file managers on this machine, and
 //! its own engines against Windows'. Blocking: run [`run`] on a background thread.
 //!
 //! Test folders live in `<app dir>/bench` and are kept between runs (making 100 000 files takes a
 //! while); copies and extractions go to a scratch folder that is emptied after each run.
-//! rustyfiles is measured as a fresh process with its own settings folder, the way the others
+//! Moon Explorer is measured as a fresh process with its own settings folder, the way the others
 //! start: the user's settings are neither read nor changed.
 
 use std::path::{Path, PathBuf};
@@ -46,7 +46,7 @@ impl OpenTest {
 /// What to run.
 #[derive(Debug, Clone)]
 pub struct Plan {
-    /// rustyfiles first, then the apps to compare with.
+    /// Moon Explorer first, then the apps to compare with.
     pub apps: Vec<App>,
     pub open: Vec<OpenTest>,
     pub copy: bool,
@@ -136,20 +136,20 @@ pub enum Progress {
     Step { i: usize, n: usize, label: String },
 }
 
-/// `%LOCALAPPDATA%/rustyfiles/bench`: local, never the roaming settings folder (a roaming
+/// `%LOCALAPPDATA%/moon-explorer/bench`: local, never the roaming settings folder (a roaming
 /// profile would carry 100 000 test files around).
 pub fn bench_dir() -> PathBuf {
-    std::env::var_os("LOCALAPPDATA").map_or_else(std::env::temp_dir, PathBuf::from).join("rustyfiles").join("bench")
+    std::env::var_os("LOCALAPPDATA").map_or_else(std::env::temp_dir, PathBuf::from).join("moon-explorer").join("bench")
 }
 
-/// rustyfiles kept running in the background between its runs, as it is for everyone who has that setting on (the default of a new
+/// Moon Explorer kept running in the background between its runs, as it is for everyone who has that setting on (the default of a new
 /// install): a copy with the test's own settings and an instance group of its own (`RUSTYFILES_INSTANCE`), so each start hands the
-/// folder to that copy and never to the user's running rustyfiles. Its first start is the warm-up run; [`run`] ends it afterwards.
-/// Until 1.2.0 the speed test measured rustyfiles only from scratch, so a card put a cold rustyfiles beside an Arke or Files that
-/// was already running (a card shared on 2026-12-10: Arke 300 ms *, rustyfiles 509 ms).
-pub fn rustyfiles_warm_app() -> App {
-    let exe = std::env::current_exe().map(|p| p.with_file_name("rustyfiles.exe")).unwrap_or_default();
-    let cfg = bench_dir().join("rustyfiles-warm");
+/// folder to that copy and never to the user's running Moon Explorer. Its first start is the warm-up run; [`run`] ends it afterwards.
+/// Until 1.2.0 the speed test measured Moon Explorer only from scratch, so a card put a cold Moon Explorer beside an Arke or Files that
+/// was already running (a card shared on 2026-12-10: Arke 300 ms *, Moon Explorer 509 ms).
+pub fn moon_explorer_warm_app() -> App {
+    let exe = std::env::current_exe().map(|p| p.with_file_name("moon-explorer.exe")).unwrap_or_default();
+    let cfg = bench_dir().join("moon-explorer-warm");
     App {
         kind: AppKind::Rustyfiles,
         exe,
@@ -161,12 +161,12 @@ pub fn rustyfiles_warm_app() -> App {
     }
 }
 
-/// Whether `app` is [`rustyfiles_warm_app`]'s copy.
+/// Whether `app` is [`moon_explorer_warm_app`]'s copy.
 pub fn is_warm_copy(app: &App) -> bool {
     app.kind == AppKind::Rustyfiles && app.env.iter().any(|(k, _)| k == "RUSTYFILES_INSTANCE")
 }
 
-/// The speed test's background copy of rustyfiles, ended when the open tests are done (or the run stops on an error or a cancel).
+/// The speed test's background copy of Moon Explorer, ended when the open tests are done (or the run stops on an error or a cancel).
 struct WarmCopy {
     pid: u32,
     exe: PathBuf,
@@ -181,10 +181,10 @@ impl Drop for WarmCopy {
     }
 }
 
-/// rustyfiles itself, started fresh with its own settings folder.
-pub fn rustyfiles_app() -> App {
-    let exe = std::env::current_exe().map(|p| p.with_file_name("rustyfiles.exe")).unwrap_or_default();
-    let cfg = bench_dir().join("rustyfiles-settings");
+/// Moon Explorer itself, started fresh with its own settings folder.
+pub fn moon_explorer_app() -> App {
+    let exe = std::env::current_exe().map(|p| p.with_file_name("moon-explorer.exe")).unwrap_or_default();
+    let cfg = bench_dir().join("moon-explorer-settings");
     App {
         kind: AppKind::Rustyfiles,
         exe,
@@ -303,15 +303,15 @@ fn make_open_folder(dir: &Path, t: OpenTest, report: &dyn Fn(f32)) -> anyhow::Re
     Ok(())
 }
 
-fn prepare_rustyfiles_settings() -> std::io::Result<()> {
-    let cfg = bench_dir().join("rustyfiles-settings");
+fn prepare_moon_explorer_settings() -> std::io::Result<()> {
+    let cfg = bench_dir().join("moon-explorer-settings");
     std::fs::create_dir_all(&cfg)?;
     std::fs::write(
         cfg.join("settings.toml"),
         "restore_session = false\nrun_in_background = false\nauto_update = false\nstar_asked = true\nstarts = 1\n",
     )?;
     // the background copy: kept running, and nothing of its own to do between the runs (no index walk, no DirectLook, no tips)
-    let warm = bench_dir().join("rustyfiles-warm");
+    let warm = bench_dir().join("moon-explorer-warm");
     std::fs::create_dir_all(&warm)?;
     std::fs::write(
         warm.join("settings.toml"),
@@ -478,7 +478,7 @@ pub fn run(plan: &Plan, progress: &dyn Fn(Progress), cancel: &AtomicBool) -> any
     let _files_session = if plan.apps.iter().any(|a| a.kind == AppKind::Files) { FilesSession::begin() } else { None };
     let root = bench_dir();
     std::fs::create_dir_all(&root)?;
-    prepare_rustyfiles_settings()?;
+    prepare_moon_explorer_settings()?;
     let machine = rf_win::bench::machine(&root);
 
     // test folders
@@ -719,20 +719,20 @@ mod files_live {
 
 #[cfg(test)]
 mod live_100k {
-    /// The 100 000-file folder: rustyfiles from scratch, rustyfiles already running (a copy with
+    /// The 100 000-file folder: Moon Explorer from scratch, Moon Explorer already running (a copy with
     /// the test's own settings, kept running in the background: its first start is the warm-up
     /// run, then each start hands the folder to it, as README measures), Explorer and Files.
-    /// Never touches the user's copy: skipped while any other rustyfiles runs. Opens windows: run
+    /// Never touches the user's copy: skipped while any other Moon Explorer runs. Opens windows: run
     /// by hand (`cargo test -p rf-app --lib live_100k -- --ignored --nocapture`), then end the
     /// test's copy (it stays in the background).
     #[test]
     #[ignore]
     fn open_100k() {
         use rf_win::bench::{App, AppKind};
-        let fresh = super::rustyfiles_app();
-        let others = std::process::Command::new("tasklist").args(["/FI", "IMAGENAME eq rustyfiles.exe", "/NH"]).output().map(|o| String::from_utf8_lossy(&o.stdout).contains("rustyfiles.exe")).unwrap_or(true);
-        assert!(!others, "a rustyfiles is running: the warm runs would go to it");
-        let cfg = super::bench_dir().join("rustyfiles-warm");
+        let fresh = super::moon_explorer_app();
+        let others = std::process::Command::new("tasklist").args(["/FI", "IMAGENAME eq moon-explorer.exe", "/NH"]).output().map(|o| String::from_utf8_lossy(&o.stdout).contains("moon-explorer.exe")).unwrap_or(true);
+        assert!(!others, "a Moon Explorer is running: the warm runs would go to it");
+        let cfg = super::bench_dir().join("moon-explorer-warm");
         std::fs::create_dir_all(&cfg).unwrap();
         std::fs::write(cfg.join("settings.toml"), "restore_session = false
 run_in_background = true
@@ -750,7 +750,7 @@ directlook_enabled = false
         };
         let mut apps = vec![fresh, warm];
         apps.extend(rf_win::bench::detect().into_iter().filter(|a| matches!(a.kind, AppKind::Explorer | AppKind::Files)));
-        let names = ["rustyfiles, from scratch", "rustyfiles, already running", "File Explorer", "Files"];
+        let names = ["Moon Explorer, from scratch", "Moon Explorer, already running", "File Explorer", "Files"];
         let plan = super::Plan { apps, open: vec![super::OpenTest::Files100k], copy: false, engines: false };
         let r = super::run(&plan, &|_| {}, &std::sync::atomic::AtomicBool::new(false)).unwrap();
         for (name, a) in names.iter().zip(&r.open[0].apps) {
@@ -762,11 +762,11 @@ directlook_enabled = false
 
 #[cfg(test)]
 mod live_arke {
-    /// rustyfiles against Arke (and File Explorer) on every folder of the speed test, the way README measures: rustyfiles started
+    /// Moon Explorer against Arke (and File Explorer) on every folder of the speed test, the way README measures: Moon Explorer started
     /// from scratch with the test's settings; Arke from scratch (no Arke process left before the start) and Arke already running
     /// (it keeps running in the background by default, so its next start hands the folder to it). Ending Arke between its cold runs
     /// is why this is a test run by hand and not part of Settings › Speed test, which never ends another app's process:
-    /// `RF_BENCH_RUSTYFILES=<rustyfiles.exe> RF_BENCH_ARKE=<arke.exe> cargo test -p rf-app --lib live_arke -- --ignored --nocapture`.
+    /// `RF_BENCH_RUSTYFILES=<moon-explorer.exe> RF_BENCH_ARKE=<arke.exe> cargo test -p rf-app --lib live_arke -- --ignored --nocapture`.
     /// Opens windows on top for a few minutes; the test folders must exist (one run of the speed test makes them).
     #[test]
     #[ignore]
@@ -775,7 +775,7 @@ mod live_arke {
         use std::path::PathBuf;
         use std::time::Duration;
         let cancel = std::sync::atomic::AtomicBool::new(false);
-        let mut ours = super::rustyfiles_app();
+        let mut ours = super::moon_explorer_app();
         if let Some(exe) = std::env::var_os("RF_BENCH_RUSTYFILES") {
             ours.exe = PathBuf::from(exe);
         }
@@ -785,10 +785,10 @@ mod live_arke {
             .expect("no Arke: set RF_BENCH_ARKE");
         let arke = App { kind: AppKind::Arke, exe: arke_exe.clone(), env: Vec::new() };
         let explorer = rf_win::bench::detect().into_iter().find(|a| a.kind == AppKind::Explorer).unwrap();
-        super::prepare_rustyfiles_settings().unwrap();
-        // rustyfiles kept running in the background with settings of its own (its pipe is named after its settings folder, so a
+        super::prepare_moon_explorer_settings().unwrap();
+        // Moon Explorer kept running in the background with settings of its own (its pipe is named after its settings folder, so a
         // start hands the folder to this copy, never to the user's), as `live_100k`
-        let cfg = super::bench_dir().join("rustyfiles-warm");
+        let cfg = super::bench_dir().join("moon-explorer-warm");
         std::fs::create_dir_all(&cfg).unwrap();
         std::fs::write(cfg.join("settings.toml"), "restore_session = false
 run_in_background = true
@@ -804,7 +804,7 @@ directlook_enabled = false
             exe: ours.exe.clone(),
             env: vec![("RUSTYFILES_CONFIG_DIR".into(), cfg.to_string_lossy().into_owned()), ("RUSTYFILES_MUTE".into(), "1".into())],
         };
-        // every process of one program (Arke's window and its shell host; the warm rustyfiles copy)
+        // every process of one program (Arke's window and its shell host; the warm Moon Explorer copy)
         let end_all = |exe: &std::path::Path| {
             let image = exe.to_string_lossy().replace('/', "\\").to_lowercase();
             let list = std::process::Command::new("powershell")
@@ -823,7 +823,7 @@ directlook_enabled = false
         };
         let folders = [super::OpenTest::Start, super::OpenTest::Files1k, super::OpenTest::Files10k, super::OpenTest::Files100k, super::OpenTest::Images];
         let end_arke = || end_all(&arke_exe);
-        let names = ["rustyfiles, from scratch", "rustyfiles, already running", "File Explorer", "Arke, from scratch", "Arke, already running"];
+        let names = ["Moon Explorer, from scratch", "Moon Explorer, already running", "File Explorer", "Arke, from scratch", "Arke, already running"];
         for t in folders {
             let dir = super::bench_dir().join(t.folder());
             // (Settings › Speed test removes its folders when it is done: they are made again here)
@@ -867,7 +867,7 @@ directlook_enabled = false
 mod live_all {
     /// The README's comparison, by hand: every file manager found opening every folder of the speed test, each two ways where it
     /// can be: FROM SCRATCH (no process of it left before the start: every one is ended first) and ALREADY RUNNING (its process
-    /// kept in the background, as rustyfiles, Arke, Files and Sigma do in everyday use, so a start hands the folder to it). Then
+    /// kept in the background, as Moon Explorer, Arke, Files and Sigma do in everyday use, so a start hands the folder to it). Then
     /// the copy, ZIP and search engines against Windows'. Portable copies are named by `RF_BENCH_RUSTYFILES`, `RF_BENCH_ARKE`,
     /// `RF_BENCH_EXPLORERPP`, `RF_BENCH_DOUBLECMD`, `RF_BENCH_SIGMA`:
     /// `cargo test --release -p rf-app --lib live_all -- --ignored --nocapture`. Ends those apps' processes, so it is never part of
@@ -879,14 +879,14 @@ mod live_all {
         use std::path::{Path, PathBuf};
         use std::time::Duration;
         let cancel = std::sync::atomic::AtomicBool::new(false);
-        let mut ours = super::rustyfiles_app();
+        let mut ours = super::moon_explorer_app();
         if let Some(exe) = std::env::var_os("RF_BENCH_RUSTYFILES") {
             ours.exe = PathBuf::from(exe);
         }
-        super::prepare_rustyfiles_settings().unwrap();
-        // rustyfiles kept running in the background with settings of its own (its pipe is named after its settings folder, so a
+        super::prepare_moon_explorer_settings().unwrap();
+        // Moon Explorer kept running in the background with settings of its own (its pipe is named after its settings folder, so a
         // start hands the folder to this copy, never to the user's), as `live_arke`
-        let cfg = super::bench_dir().join("rustyfiles-warm");
+        let cfg = super::bench_dir().join("moon-explorer-warm");
         std::fs::create_dir_all(&cfg).unwrap();
         std::fs::write(
             cfg.join("settings.toml"),
@@ -925,7 +925,7 @@ mod live_all {
         };
 
         // (name, app, ended before each run, only the start)
-        let mut entries: Vec<(&str, App, bool, bool)> = vec![("rustyfiles, from scratch", ours.clone(), false, false), ("rustyfiles, already running", warm.clone(), false, false)];
+        let mut entries: Vec<(&str, App, bool, bool)> = vec![("Moon Explorer, from scratch", ours.clone(), false, false), ("Moon Explorer, already running", warm.clone(), false, false)];
         if let Some(a) = get(AppKind::Explorer) {
             entries.push(("File Explorer", a, false, false));
         }
@@ -1009,7 +1009,7 @@ mod live_all {
         if left > 0 {
             eprintln!("closed {left} test window(s) left open");
         }
-        // the running copies the test made are ended: Arke's, Sigma's and the warm rustyfiles
+        // the running copies the test made are ended: Arke's, Sigma's and the warm Moon Explorer
         for (_, app, ..) in &entries {
             if app.kind != AppKind::Explorer && app.kind != AppKind::Files {
                 end_all(&app.exe);

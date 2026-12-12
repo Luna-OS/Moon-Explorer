@@ -1,6 +1,6 @@
 //! The shell host tells the guard that started it that the desktop is usable.
 //!
-//! The guard (`rustyfiles-shellguard`, rustyfiles as the Windows shell) makes a named event, starts the host with its name in
+//! The guard (`moon-explorer-shellguard`, Moon Explorer as the Windows shell) makes a named event, starts the host with its name in
 //! `RUSTYFILES_SHELL_READY_EVENT`, and waits for it: a host that has not signalled within its deadline counts as crashed, and a few
 //! of those in a row give the session back to Explorer.
 //!
@@ -46,7 +46,7 @@ mod tests {
     /// As the guard makes it (manual reset, not signalled): after `signal` it is signalled.
     #[test]
     fn the_guards_event_is_signalled() {
-        let name = format!("Local\\rustyfiles-shell-ready-test-{}", std::process::id());
+        let name = format!("Local\\moon-explorer-shell-ready-test-{}", std::process::id());
         let w: Vec<u16> = name.encode_utf16().chain(std::iter::once(0)).collect();
         unsafe {
             let ev = CreateEventW(None, true, false, PCWSTR(w.as_ptr())).unwrap();
@@ -60,6 +60,6 @@ mod tests {
     /// An event that does not exist is an error, not a panic.
     #[test]
     fn a_missing_event_is_an_error() {
-        assert!(super::signal(std::ffi::OsStr::new("Local\\rustyfiles-no-such-event-for-a-test")).is_err());
+        assert!(super::signal(std::ffi::OsStr::new("Local\\moon-explorer-no-such-event-for-a-test")).is_err());
     }
 }

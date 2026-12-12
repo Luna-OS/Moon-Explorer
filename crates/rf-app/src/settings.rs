@@ -1,4 +1,4 @@
-//! Persistent user settings (%APPDATA%\rustyfiles\settings.toml) as a GPUI global.
+//! Persistent user settings (%APPDATA%\moon-explorer\settings.toml) as a GPUI global.
 
 use std::path::PathBuf;
 use std::sync::OnceLock;
@@ -613,10 +613,10 @@ pub struct MenuPrefs {
     /// A right click opens Windows' classic menu (the one Shift+right-click gives) instead of ours: for those who set Windows 11 to
     /// the classic menu everywhere (Discord, 2026-11-29).
     pub always_classic: bool,
-    /// Shift+right-click opens Windows' classic menu, as it did until issue 833 (off: rustyfiles' menu with every command, which the
+    /// Shift+right-click opens Windows' classic menu, as it did until issue 833 (off: Moon Explorer's menu with every command, which the
     /// settings and tips had promised).
     pub shift_classic: bool,
-    /// A right click on Home's recent items opens rustyfiles' own menu, as on any file, instead of Windows' (issue 594).
+    /// A right click on Home's recent items opens Moon Explorer's own menu, as on any file, instead of Windows' (issue 594).
     pub home_recent_own_menu: bool,
     /// An item's menu is built in the background once the pointer rests on it, so that a right click on it opens at once (the
     /// shell's handlers then run for items never right-clicked too).
@@ -892,13 +892,13 @@ pub struct Settings {
     /// The Properties window's size (logical px) as the user last left it; `None`: the default size (`properties_view::DEFAULT_SIZE`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub props_size: Option<[f32; 2]>,
-    /// The icon file of rustyfiles' own shortcuts (Start menu, desktop, taskbar pin); `None`: the program's own (`rf_win::app_icon`).
+    /// The icon file of Moon Explorer's own shortcuts (Start menu, desktop, taskbar pin); `None`: the program's own (`rf_win::app_icon`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub app_icon: Option<String>,
     /// The pane's height at the bottom (drag its top edge). Written only once the user has moved it.
     #[serde(skip_serializing_if = "is_default_preview_height")]
     pub preview_height: f32,
-    /// The file's details under its preview (type, size, dates, location, the hash button). Asked for on the rustyfiles Discord: "Hope
+    /// The file's details under its preview (type, size, dates, location, the hash button). Asked for on the Moon Explorer Discord: "Hope
     /// the Properties can have an option to hide".
     pub preview_details: bool,
     pub renderer: RendererPref,
@@ -924,10 +924,10 @@ pub struct Settings {
     /// (right click > Hide), like "Hidden drives"".
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub hidden_places: Vec<String>,
-    /// The accent colour of rustyfiles as "#RRGGBB"; empty: Windows' own accent (Settings > Appearance).
+    /// The accent colour of Moon Explorer as "#RRGGBB"; empty: Windows' own accent (Settings > Appearance).
     pub accent_color: String,
     /// The user's own programs for kinds of files (Settings > File types; `rf_core::openrules`): the first program of a list opens
-    /// such a file on a double click, all of them stand first under "Open with". Only rustyfiles follows them.
+    /// such a file on a double click, all of them stand first under "Open with". Only Moon Explorer follows them.
     pub open_rules: Vec<rf_core::openrules::OpenRule>,
     /// Whether a file Windows opens in one of its own packaged apps (Photos, Media Player) goes to that app on its own, without its
     /// folder (Settings › File types; issues 936 and 1449). Off: the app is told about the folder's other pictures, so Previous and
@@ -935,13 +935,13 @@ pub struct Settings {
     /// a download mark, because that way of opening it ends before the app looks. On: the file goes to the app through the shell,
     /// as "Open with" does, and Windows does not ask; Previous and Next stay inside that one picture.
     pub open_packaged_alone: bool,
-    /// Closing the last window keeps rustyfiles in the notification area (Files' "leave app
+    /// Closing the last window keeps Moon Explorer in the notification area (Files' "leave app
     /// running in the background"): the next window opens instantly. On for a new install since 2026-12-10 (a folder opened from
     /// scratch took several times as long, and the speed tests people ran showed that start); a settings file keeps its own value.
     pub run_in_background: bool,
     /// Status bar: listing time and the GPU/CPU renderer badge (developer info).
     pub show_perf_info: bool,
-    /// A notification when a long operation finishes while rustyfiles is not in front.
+    /// A notification when a long operation finishes while Moon Explorer is not in front.
     pub notify_long_ops: bool,
     /// A sound when a copy, move or other long operation ends (off; discussion 929, "like in TeraCopy"): Windows' own sounds.
     pub sound_long_ops: bool,
@@ -978,7 +978,7 @@ pub struct Settings {
     /// Hide shortcut extensions (`.lnk`, `.url`, `.pif`, `.appref-ms`) in folder views even while `show_extensions` is on. Off by default.
     pub hide_shortcut_extensions: bool,
     /// Custom shortcuts: keystroke → action, e.g. `"ctrl-k" = "NewFolder"` (names as in the
-    /// command palette's actions; `rustyfiles::` prefix optional). Applied at startup.
+    /// command palette's actions; `moon_explorer::` prefix optional). Applied at startup.
     pub keybindings: std::collections::BTreeMap<String, String>,
     /// The folder an app's Open / Save window always starts in, whatever folder the app asks for: the app's program name in lower
     /// case ("firefox.exe") to the folder. Set and cleared with the pin button of the dialog itself; listed in Settings › Advanced.
@@ -1069,7 +1069,7 @@ pub struct Settings {
     pub scrollbar_always: bool,
     /// Generic file icons. `Windows` uses the shell, as before.
     pub icon_theme: IconThemePref,
-    /// Folder name of a freedesktop pack under `%APPDATA%\rustyfiles\icon-themes` (empty = none).
+    /// Folder name of a freedesktop pack under `%APPDATA%\moon-explorer\icon-themes` (empty = none).
     pub icon_theme_pack: String,
     pub animations: AnimPref,
     /// Extend the Windows File Explorer look to the navigation, toolbar, and file-list appearance.
@@ -1194,7 +1194,7 @@ pub struct Settings {
     /// over ours. A user on Discord, 2026-11-20.
     pub show_overlays: bool,
     pub show_checkboxes: bool,
-    /// Settings › Advanced › "Let scripts read the open folders": `rustyfiles --state` answers with the open windows' tabs, folders
+    /// Settings › Advanced › "Let scripts read the open folders": `Moon Explorer --state` answers with the open windows' tabs, folders
     /// and selection (issue 690). Off by default.
     pub state_api: bool,
     pub single_click: ClickPref,
@@ -1400,7 +1400,7 @@ pub struct Settings {
     pub show_flatten: bool,
 
     // ---- DirectLook (Hızlı Bakış, ayrı program): ayarları kendi dosyasında (`look::config`)
-    /// DirectLook kullanılsın mı (kapalıyken rustyfiles onu başlatmaz, Boşluk bir şey yapmaz).
+    /// DirectLook kullanılsın mı (kapalıyken Moon Explorer onu başlatmaz, Boşluk bir şey yapmaz).
     pub directlook_enabled: bool,
     /// Space hands the file to QuickLook (QL-Win) instead of DirectLook (`quicklook`).
     pub space_quicklook: bool,
@@ -1425,8 +1425,8 @@ pub struct Settings {
     /// commands only; Ctrl+P still searches past folders.
     pub palette_folder_history: bool,
 
-    // ---- Dock (dock/: `rustyfiles --dock`, a separate process; experimental)
-    /// The dock runs: started with rustyfiles and when this is switched on, stopped when it is switched off.
+    // ---- Dock (dock/: `Moon Explorer --dock`, a separate process; experimental)
+    /// The dock runs: started with Moon Explorer and when this is switched on, stopped when it is switched off.
     pub dock_enabled: bool,
     /// The dock keeps other windows from going under it (it registers as an application desktop toolbar).
     pub dock_reserve: bool,
@@ -1586,7 +1586,7 @@ pub struct Settings {
     /// With a dock on every monitor: whether every dock shows every running app, or an app only where its window is.
     pub dock_apps_where: DockAppsWhere,
 
-    // ---- The dock's parts (shell/: `rustyfiles --shell`, the dock's process). ONE switch starts them all: `dock_enabled` (Settings ->
+    // ---- The dock's parts (shell/: `Moon Explorer --shell`, the dock's process). ONE switch starts them all: `dock_enabled` (Settings ->
     // Dock). These five are the parts' own values, kept in the file under their old names as TROUBLESHOOTING OVERRIDES that the page
     // shows no switch for: a part runs when `dock_enabled` is on AND its own value is not false (`dock/parts.rs` is the rule). Their
     // default is true. Files written before the one switch hold `false` here (the old default was written into every saved file):
@@ -1594,16 +1594,16 @@ pub struct Settings {
     /// Our desktop (the wallpaper, the icons) is drawn over Explorer's, one window per monitor, while the shell host runs. Explorer's
     /// desktop stays underneath and is visible again when the host stops.
     pub shell_desktop_cover: bool,
-    /// A tap of the Windows key alone opens rustyfiles' Start panel instead of Windows' (the shell host listens to the keyboard with a
+    /// A tap of the Windows key alone opens Moon Explorer's Start panel instead of Windows' (the shell host listens to the keyboard with a
     /// system-wide hook while this or `shell_own_switcher` runs; see `shell/keylayer.rs`).
     pub shell_win_key: bool,
-    /// Alt+Tab opens rustyfiles' window switcher instead of Windows' (same hook).
+    /// Alt+Tab opens Moon Explorer's window switcher instead of Windows' (same hook).
     pub shell_own_switcher: bool,
     /// The shell host owns a window of class `Shell_TrayWnd` in front of Explorer's, takes the icons programs send to the notification
     /// area, and passes every message on to Explorer's own window unchanged (see `shell/trayhost.rs`, `docs/design/tray-host.md`).
     pub shell_tray_host: bool,
     /// Explorer's taskbar windows (and with them its notification icons) are hidden while the dock runs and shown again when it stops;
-    /// only with rustyfiles-shellguard.exe running as the safety net (see `shell/taskbar_hide.rs`).
+    /// only with moon-explorer-shellguard.exe running as the safety net (see `shell/taskbar_hide.rs`).
     pub shell_hide_taskbar: bool,
     /// With `shell_hide_taskbar`: Explorer's own auto-hide is NOT turned on, so the hidden taskbar does not slide up when the pointer
     /// touches the screen's edge (off: the auto-hide is turned on, as before; see `shell/taskbar_hide.rs`).
@@ -1638,14 +1638,14 @@ pub struct Settings {
     /// All four corners of every monitor, black behind them (`rf_core::desktop::corners` for the bottom pixel row). An experiment
     /// to go with the dock's round islands.
     pub desktop_corner_radius: u8,
-    /// Leaves rustyfiles' desktop cover transparent so live wallpaper / widget apps (Wallpaper Engine, Lively, Rainmeter) show
+    /// Leaves Moon Explorer's desktop cover transparent so live wallpaper / widget apps (Wallpaper Engine, Lively, Rainmeter) show
     /// behind the icons, and starts the shell-mode `Progman` / `WorkerW` host when Explorer is not running (issues #1310, #961, #332).
     pub desktop_live_wallpaper: bool,
-    /// A request, taken once: the next time rustyfiles' own desktop starts, it takes the icon positions of Windows' desktop again (as the
+    /// A request, taken once: the next time Moon Explorer's own desktop starts, it takes the icon positions of Windows' desktop again (as the
     /// first start does) and clears this. Off by itself afterwards.
     pub desktop_copy_windows: bool,
 
-    // ---- Ferry (sending files to rustyfiles on the network's other devices; Settings -> "Ferry"; crates/rf-nearby and ferry.rs)
+    // ---- Ferry (sending files to Moon Explorer on the network's other devices; Settings -> "Ferry"; crates/rf-nearby and ferry.rs)
     /// Ferry runs in the main process (off by default: it listens on a network port, and Windows' firewall may ask about that).
     pub ferry_enabled: bool,
     /// Who sees this PC: nobody, its trusted devices (the default), or everyone. "Everyone" lasts ten minutes and a start reads it as
@@ -2126,7 +2126,7 @@ pub fn animations() -> bool {
 
 /// "Solid" background material: the palette paints an opaque window background. Also on a Windows without materials, whatever the
 /// setting says and in every process (a side process that never loads these settings asks too).
-/// Settings › Right-click menu › "rustyfiles' menu on Recent items", read by the list's selection (where there is no `App`).
+/// Settings › Right-click menu › "Moon Explorer's menu on Recent items", read by the list's selection (where there is no `App`).
 pub fn home_recent_own_menu() -> bool {
     HOME_RECENT_OWN_MENU.load(Ordering::Relaxed)
 }
@@ -2181,7 +2181,7 @@ pub fn solid_backdrop() -> bool {
 }
 
 /// The materials a Windows without Windows 11's materials (Windows 10) still gives the MAIN window: Acrylic, as the old blur behind
-/// it, and HyperGlass, which rustyfiles draws itself. Menus and popups stay plain there, since the blur-behind of a popup covered its
+/// it, and HyperGlass, which Moon Explorer draws itself. Menus and popups stay plain there, since the blur-behind of a popup covered its
 /// whole frame (issue 24). Mica is not among them: there it left the window see-through. Issue 78: a Windows 10 user found Acrylic
 /// right on their PC and asked for it and HyperGlass back.
 pub fn main_window_only(b: BackdropPref) -> bool {
@@ -2196,7 +2196,7 @@ pub fn materials_available() -> bool {
     *V.get_or_init(|| std::env::var_os("RUSTYFILES_NO_BACKDROP").is_none() && rf_win::osver::system_backdrops())
 }
 
-/// Whether rustyfiles's own HyperGlass (D3D11 + DirectComposition) may attach to the dock and glass popups.
+/// Whether Moon Explorer's own HyperGlass (D3D11 + DirectComposition) may attach to the dock and glass popups.
 /// Unlike Windows's Mica and Acrylic (`materials_available`, Windows 11 22H2+), HyperGlass does not use
 /// `DWMWA_SYSTEMBACKDROP_TYPE` and runs on Windows 10 via Desktop Duplication (as the main window already
 /// does, issue 78). `RUSTYFILES_NO_BACKDROP=1` still turns it off for testing the plain fallback.
@@ -3039,7 +3039,7 @@ show_hidden = true").unwrap();
     }
 }
 
-/// Where data that can be rebuilt lives (remembered folder sizes): `%LOCALAPPDATA%\rustyfiles`,
+/// Where data that can be rebuilt lives (remembered folder sizes): `%LOCALAPPDATA%\moon-explorer`,
 /// or `RUSTYFILES_CONFIG_DIR` when set, so test copies keep their data apart.
 pub fn local_data_dir() -> Option<std::path::PathBuf> {
     if let Some(d) = std::env::var_os("RUSTYFILES_CONFIG_DIR").filter(|d| !d.is_empty()) {
@@ -3049,10 +3049,10 @@ pub fn local_data_dir() -> Option<std::path::PathBuf> {
     if let Some(d) = rf_win::portable::data_dir() {
         return Some(d);
     }
-    dirs::data_local_dir().map(|d| d.join("rustyfiles"))
+    dirs::data_local_dir().map(|d| d.join("moon-explorer"))
 }
 
-/// `%APPDATA%\rustyfiles`, or `RUSTYFILES_CONFIG_DIR` when set (portable use, tests).
+/// `%APPDATA%\moon-explorer`, or `RUSTYFILES_CONFIG_DIR` when set (portable use, tests).
 pub fn app_dir() -> Option<std::path::PathBuf> {
     if let Some(d) = std::env::var_os("RUSTYFILES_CONFIG_DIR").filter(|d| !d.is_empty()) {
         return Some(std::path::PathBuf::from(d));
@@ -3061,7 +3061,7 @@ pub fn app_dir() -> Option<std::path::PathBuf> {
     if let Some(d) = rf_win::portable::data_dir() {
         return Some(d);
     }
-    dirs::config_dir().map(|d| d.join("rustyfiles"))
+    dirs::config_dir().map(|d| d.join("moon-explorer"))
 }
 
 #[cfg(test)]
@@ -3307,7 +3307,7 @@ theme = \"dark\"
 /// so it never competes with opening the window.
 fn sync_name_index(on: bool, excluded: &[String], hard_drives: bool, drives: &[String], clouds: &[String]) {
     use std::sync::atomic::{AtomicU8, Ordering};
-    // DirectLook reads these settings too: the index is rustyfiles' (a second indexer would walk
+    // DirectLook reads these settings too: the index is Moon Explorer's (a second indexer would walk
     // every drive again and write the same index files)
     if crate::background::side_process() {
         return;
@@ -3377,7 +3377,7 @@ fn sync_name_index(on: bool, excluded: &[String], hard_drives: bool, drives: &[S
         // a copy with its own settings folder (tests, portable) keeps its index there too
         let dir = match std::env::var_os("RUSTYFILES_CONFIG_DIR").map(std::path::PathBuf::from).or_else(rf_win::portable::data_dir) {
             Some(cfg) => cfg.join("index"),
-            None => std::env::var_os("LOCALAPPDATA").map_or_else(std::env::temp_dir, std::path::PathBuf::from).join("rustyfiles").join("index"),
+            None => std::env::var_os("LOCALAPPDATA").map_or_else(std::env::temp_dir, std::path::PathBuf::from).join("moon-explorer").join("index"),
         };
         // RUSTYFILES_INDEX_ROOTS="E:\;F:\" picks the roots (testing)
         let roots = match std::env::var("RUSTYFILES_INDEX_ROOTS") {

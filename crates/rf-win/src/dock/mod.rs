@@ -1,4 +1,4 @@
-//! Everything the dock (`rustyfiles --dock`: three floating islands above the bottom of the screen) needs from Windows. The windows
+//! Everything the dock (`Moon Explorer --dock`: three floating islands above the bottom of the screen) needs from Windows. The windows
 //! themselves are GPUI's and live in rf-app; this module is what they stand on.
 //!
 //! Version 1 floats above the Windows taskbar; it does not hide it, replace it or become the shell, and it undoes everything it did

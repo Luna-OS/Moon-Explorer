@@ -1044,7 +1044,7 @@ impl CcView {
             return;
         }
         self.closing = true;
-        super::actions::run_rustyfiles(vec!["--settings=dock".to_string()]);
+        super::actions::run_moon_explorer(vec!["--settings=dock".to_string()]);
         cx.defer(|cx| super::panel::close(CloseCause::Chosen, cx));
     }
 

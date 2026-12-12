@@ -1,9 +1,9 @@
-//! A program of rustyfiles does not keep its own installation folder as its working directory.
+//! A program of Moon Explorer does not keep its own installation folder as its working directory.
 //!
 //! WHY (updates from 0.7.0 to 0.7.2 did not apply). The updater replaces the installed program by renaming its
-//! folder (`...\rustyfiles\current`), and Windows refuses to rename a folder that is some process's working directory (error 32,
+//! folder (`...\moon-explorer\current`), and Windows refuses to rename a folder that is some process's working directory (error 32,
 //! "used by another process"; tried in a scratch folder: a child whose working directory is the folder blocks the rename, and the
-//! rename goes through the moment the child ends). The installed shortcuts start rustyfiles IN that folder ("Start in":
+//! rename goes through the moment the child ends). The installed shortcuts start Moon Explorer IN that folder ("Start in":
 //! `...\current`), and so does the updater when it starts the program again. Everything the program starts without naming a folder
 //! inherits it: the window shown while an update is applied (a copy of the program run from the temporary folder, so the updater's
 //! own check for "processes running from the installation" does not see it), every document opened from a folder view, every app
@@ -17,10 +17,10 @@
 //!
 //! AND ANY OTHER FOLDER IT WAS STARTED IN, unless an argument needs it (issue 622: a USB disk "in use" at every eject, with no
 //! window showing it). A process keeps a handle on its working directory for as long as it lives, and a drive with an open handle
-//! cannot be ejected. Whoever starts rustyfiles chooses that directory: a program that opens a folder on the disk, a shortcut's
+//! cannot be ejected. Whoever starts Moon Explorer chooses that directory: a program that opens a folder on the disk, a shortcut's
 //! "Start in", AutoPlay. The dock, DirectLook and every program opened from a folder view inherit it. So the process leaves it
-//! too, when none of its arguments is a path written relative to it ([`needs_the_folder`]): a terminal's `rustyfiles .` or
-//! `rustyfiles sub\file.txt` still means the folder the terminal stands in, and there the directory is kept.
+//! too, when none of its arguments is a path written relative to it ([`needs_the_folder`]): a terminal's `Moon Explorer .` or
+//! `Moon Explorer sub\file.txt` still means the folder the terminal stands in, and there the directory is kept.
 
 use std::path::{Path, PathBuf};
 
@@ -71,7 +71,7 @@ pub fn needs_the_folder(args: &[String]) -> bool {
     })
 }
 
-/// Called first thing by every program of rustyfiles: leaves the installation folder when the process was started in it, and any
+/// Called first thing by every program of Moon Explorer: leaves the installation folder when the process was started in it, and any
 /// other folder when no argument needs it. Returns the folder it moved to, `None` when it stays where it is (or cannot move: then
 /// nothing has changed).
 pub fn leave() -> Option<PathBuf> {
@@ -96,38 +96,38 @@ pub fn leave() -> Option<PathBuf> {
 mod tests {
     use super::*;
 
-    const EXE: &str = r"C:\Users\x\AppData\Local\rustyfiles\current\rustyfiles.exe";
+    const EXE: &str = r"C:\Users\x\AppData\Local\moon-explorer\current\moon-explorer.exe";
 
     #[test]
     fn the_installation_is_the_folder_above_current() {
-        assert_eq!(install_root(Path::new(EXE)), Some(PathBuf::from(r"C:\Users\x\AppData\Local\rustyfiles")));
-        assert_eq!(install_root(Path::new(r"C:\Users\x\AppData\Local\rustyfiles\CURRENT\directlook.exe")), Some(PathBuf::from(r"C:\Users\x\AppData\Local\rustyfiles")));
+        assert_eq!(install_root(Path::new(EXE)), Some(PathBuf::from(r"C:\Users\x\AppData\Local\moon-explorer")));
+        assert_eq!(install_root(Path::new(r"C:\Users\x\AppData\Local\moon-explorer\CURRENT\directlook.exe")), Some(PathBuf::from(r"C:\Users\x\AppData\Local\moon-explorer")));
         // a portable copy or a build: the program's own folder
-        assert_eq!(install_root(Path::new(r"D:\tools\rustyfiles\rustyfiles.exe")), Some(PathBuf::from(r"D:\tools\rustyfiles")));
-        assert_eq!(install_root(Path::new(r"C:\dev\rustyfiles\target\release\rustyfiles.exe")), Some(PathBuf::from(r"C:\dev\rustyfiles\target\release")));
+        assert_eq!(install_root(Path::new(r"D:\tools\moon-explorer\moon-explorer.exe")), Some(PathBuf::from(r"D:\tools\moon-explorer")));
+        assert_eq!(install_root(Path::new(r"C:\dev\moon-explorer\target\release\moon-explorer.exe")), Some(PathBuf::from(r"C:\dev\moon-explorer\target\release")));
         // a folder called "current" at the top of a drive is not the updater's layout: the drive is never the installation
-        assert_eq!(install_root(Path::new(r"C:\current\rustyfiles.exe")), Some(PathBuf::from(r"C:\current")));
+        assert_eq!(install_root(Path::new(r"C:\current\moon-explorer.exe")), Some(PathBuf::from(r"C:\current")));
     }
 
     #[test]
     fn a_process_started_in_its_installation_leaves_and_any_other_stays() {
         let exe = Path::new(EXE);
         // what the shortcut's "Start in" and the updater's restart give
-        assert!(must_leave(exe, Path::new(r"C:\Users\x\AppData\Local\rustyfiles\current")));
-        assert!(must_leave(exe, Path::new(r"C:\Users\x\AppData\Local\rustyfiles\current\")));
-        assert!(must_leave(exe, Path::new(r"\\?\C:\Users\x\AppData\Local\rustyfiles\current")));
-        assert!(must_leave(exe, Path::new(r"c:\users\X\appdata\local\RUSTYFILES\Current")), "cases are not told apart");
-        assert!(must_leave(exe, Path::new(r"C:\Users\x\AppData\Local\rustyfiles")), "the installation itself: an uninstall removes it");
-        assert!(must_leave(exe, Path::new(r"C:/Users/x/AppData/Local/rustyfiles/current")));
-        // a terminal that starts `rustyfiles .` somewhere else means that folder
+        assert!(must_leave(exe, Path::new(r"C:\Users\x\AppData\Local\moon-explorer\current")));
+        assert!(must_leave(exe, Path::new(r"C:\Users\x\AppData\Local\moon-explorer\current\")));
+        assert!(must_leave(exe, Path::new(r"\\?\C:\Users\x\AppData\Local\moon-explorer\current")));
+        assert!(must_leave(exe, Path::new(r"c:\users\X\appdata\local\MOON-EXPLORER\Current")), "cases are not told apart");
+        assert!(must_leave(exe, Path::new(r"C:\Users\x\AppData\Local\moon-explorer")), "the installation itself: an uninstall removes it");
+        assert!(must_leave(exe, Path::new(r"C:/Users/x/AppData/Local/moon-explorer/current")));
+        // a terminal that starts `Moon Explorer .` somewhere else means that folder
         assert!(!must_leave(exe, Path::new(r"C:\Users\x\Documents")));
         assert!(!must_leave(exe, Path::new(r"C:\Users\x\AppData\Local")));
-        assert!(!must_leave(exe, Path::new(r"C:\Users\x\AppData\Local\rustyfiles-data")), "a folder that only begins with the same letters");
+        assert!(!must_leave(exe, Path::new(r"C:\Users\x\AppData\Local\moon-explorer-data")), "a folder that only begins with the same letters");
         assert!(!must_leave(exe, Path::new(r"D:\")));
         // the copy of the program that shows the update window runs from the temporary folder
-        let copy = Path::new(r"C:\Users\x\AppData\Local\Temp\rustyfiles-update\rustyfiles-update.exe");
+        let copy = Path::new(r"C:\Users\x\AppData\Local\Temp\moon-explorer-update\moon-explorer-update.exe");
         assert!(!must_leave(copy, Path::new(r"C:\Users\x\AppData\Local\Temp")));
-        assert!(must_leave(copy, Path::new(r"C:\Users\x\AppData\Local\Temp\rustyfiles-update")));
+        assert!(must_leave(copy, Path::new(r"C:\Users\x\AppData\Local\Temp\moon-explorer-update")));
     }
 
     #[test]

@@ -1,6 +1,6 @@
 //! Which windows are asking for attention: the dock puts a dot on their app's icon until they are switched to.
 //!
-//! WHY (on the rustyfiles Discord: "it's hard to see when I get a notification. I'd love it if (1) or a dot could appear over the
+//! WHY (on the Moon Explorer Discord: "it's hard to see when I get a notification. I'd love it if (1) or a dot could appear over the
 //! application itself, so if I get a DM from discord I can see it"). A program that wants the user (Discord on a direct message, a
 //! chat, a finished download) calls `FlashWindowEx`, and Windows' taskbar lights the program's button until the window is used. The
 //! dock did not hear it.

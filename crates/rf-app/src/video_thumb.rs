@@ -8,7 +8,7 @@
 //! WHY A PROCESS. The release profile is `panic = "abort"`: a panic in rustdecoder (a damaged or hostile file) or a graphics driver
 //! that crashes ends the whole process, and a thread with `catch_unwind` cannot hold that. A thumbnail is made while a folder is
 //! merely browsed, so the file manager must not be what dies. The decoding therefore runs in this same exe started as
-//! `rustyfiles.exe --thumb-helper` (see `video_thumb_helper`); this file is the side of the file manager.
+//! `moon-explorer.exe --thumb-helper` (see `video_thumb_helper`); this file is the side of the file manager.
 //!
 //! PROTOCOL (the child's stdin and stdout, which no other process can reach; little endian, one request at a time per helper):
 //!   request: `RFT1`, size u32, n u32 (UTF-16 units of the path), n x u16
@@ -338,12 +338,12 @@ impl Drop for Pool {
 /// The exe that is started as the helper: this program's own, unless a tool (the thumbnail probe) names the real one.
 static HELPER_EXE: OnceLock<PathBuf> = OnceLock::new();
 
-/// For a program that is not rustyfiles.exe itself (an example): the rustyfiles.exe to start as the helper.
+/// For a program that is not moon-explorer.exe itself (an example): the moon-explorer.exe to start as the helper.
 pub fn set_helper_exe(path: PathBuf) {
     let _ = HELPER_EXE.set(path);
 }
 
-/// Starts `rustyfiles.exe --thumb-helper` with its input and output piped to us.
+/// Starts `moon-explorer.exe --thumb-helper` with its input and output piped to us.
 fn spawn_helper() -> io::Result<Conn> {
     use std::os::windows::process::CommandExt;
     use std::process::{Command, Stdio};

@@ -1,6 +1,6 @@
 # The dock (experimental)
 
-`rustyfiles.exe --dock` puts three floating "islands" above the bottom of the primary monitor (and, with "Dock'u her ekranda göster", of every other monitor: see "A dock on every monitor"), in the spirit of a taskbar of our
+`moon-explorer.exe --dock` puts three floating "islands" above the bottom of the primary monitor (and, with "Dock'u her ekranda göster", of every other monitor: see "A dock on every monitor"), in the spirit of a taskbar of our
 own. Version 1 is an addition to Windows' taskbar, not a replacement: Explorer keeps the desktop, the Start menu and the
 notifications, nothing is injected into anything, nothing needs administrator rights, and everything the dock did is undone when
 it exits.
@@ -14,9 +14,9 @@ it exits.
 
 | Island | Contents | Clicks |
 | --- | --- | --- |
-| Left (48 px high) | Windows logo, a search field, the weather | logo: our own Start panel (see "Panels, Start and search"; with "rustyfiles Başlat menüsünü kullan" off, the Windows key as before); search field: the same panel with the keyboard in its field, and the text typed there is shown in the field on the island (off: rustyfiles' quick search window); the weather is shown, not clicked |
+| Left (48 px high) | Windows logo, a search field, the weather | logo: our own Start panel (see "Panels, Start and search"; with "Moon Explorer Başlat menüsünü kullan" off, the Windows key as before); search field: the same panel with the keyboard in its field, and the text typed there is shown in the field on the island (off: Moon Explorer's quick search window); the weather is shown, not clicked |
 | Middle (72 px high at rest) | the apps pinned to the Windows taskbar in its order, the other running apps, a thin separator, the Recycle Bin, Downloads | not running: start it; running: bring its last used window forward; in front: minimise it; middle click: another instance; right click: the dock's own app menu; the pointer resting on a running app: a preview of its windows (see "The app menu, the hover previews and the dock's own pins") |
-| Right (48 px high) | (with a tray source only: the other programs' notification icons and a chevron, see "The tray strip and its overflow panel") network and volume glyphs that show the real state (the volume glyph shows mute), the time and date in two lines, a bell | network, volume: our own control centre (see "The control centre"; with "rustyfiles denetim merkezini kullan" off, Windows' quick settings, Win+A, as in version 1); time: our own calendar panel (see "The calendar and the notification panel"; with "rustyfiles takvimini kullan" off, Windows' notification centre and calendar, Win+N, as before); bell: our own notification panel, with a small dot while there are notifications (with "rustyfiles bildirim panelini kullan" off, Win+N as before) |
+| Right (48 px high) | (with a tray source only: the other programs' notification icons and a chevron, see "The tray strip and its overflow panel") network and volume glyphs that show the real state (the volume glyph shows mute), the time and date in two lines, a bell | network, volume: our own control centre (see "The control centre"; with "Moon Explorer denetim merkezini kullan" off, Windows' quick settings, Win+A, as in version 1); time: our own calendar panel (see "The calendar and the notification panel"; with "Moon Explorer takvimini kullan" off, Windows' notification centre and calendar, Win+N, as before); bell: our own notification panel, with a small dot while there are notifications (with "Moon Explorer bildirim panelini kullan" off, Win+N as before) |
 
 A dot under an app means it is running; the app in front has a wider dot.
 
@@ -208,7 +208,7 @@ them again when the dock's layout, its visibility or a side island's height chan
 ## The glass
 
 HyperGlass is behind each island: the same engine and the same look as the main window (the four Settings sliders reach the dock:
-at its start from the settings file, and when the file changes, which rustyfiles announces to the dock for every slider step once the
+at its start from the settings file, and when the file changes, which Moon Explorer announces to the dock for every slider step once the
 slider has settled). A small piece has the same optics, frost, tint, saturation and rim light as a window; the only difference is
 that its rim band is bounded by its size, at most a third of its short side (16 px for the 48 px islands, 24 px for the 72 px one;
 a window's is 44 px): without the bound the band of a 48 px island was nearly all of it and the glass looked like marble. The rule is
@@ -610,7 +610,7 @@ the first.
 * THE HOME PAGE. "Sabitlenenler" (14 px semibold) with a "Tümü >" button at the right of its heading; the user's pinned apps in six
   columns, three rows of 94 px tiles (a 36 px icon and the name under it on up to two centred lines); under it, 24 px lower,
   "Önerilenler" (see below). Right click a tile: pin / unpin ("Başlat'a sabitle", "Sabitlemeyi kaldır"), run as administrator (Windows'
-  consent prompt, because that is what the user asked for), open the program's place in rustyfiles. More pins than a page holds
+  consent prompt, because that is what the user asked for), open the program's place in Moon Explorer. More pins than a page holds
   (18) are reached by PAGES, with dots in the padding at the grid's right edge (a click on a dot), the mouse wheel over the grid (one
   page for each roll, the smooth stream of small steps counted by `startpage::WheelPager`) and the keyboard (Page Up / Page Down, or
   the arrows running on past the last tile). A page turned by the wheel or a dot drops a keyboard cursor that was on a pin of the page
@@ -661,7 +661,7 @@ list from a failed read must not become the user's choice for good); a pin file 
 Keyboard: typing goes to the field (also from the bottom row's buttons); the arrows move through the grid (a page follows the
 cursor), on to "Önerilenler" and back (`startpage::step_home`: down from the bottom row lands under the same half of the grid, up
 from the first row returns to the bottom row), and through the all-apps list; Page Up / Page Down turn the grid's pages; Enter starts,
-Ctrl+Enter shows the program in rustyfiles (the footer offers it only for a file or an app); Escape steps back (query, all apps, then
+Ctrl+Enter shows the program in Moon Explorer (the footer offers it only for a file or an app); Escape steps back (query, all apps, then
 the panel); Tab goes field, "Tümü" ("Geri"), gear, power (the button is a stop only while it is drawn: over a result list or before the apps have
 come, Tab goes field, gear, power: `startpage::next_tab_stop`); the Menu key or Shift+F10 opens the app menu of the thing under the cursor
 (arrows and Enter in it), and the power menu takes the arrows and Enter. The keyboard cursor is the app's selection pill, like every
@@ -677,20 +677,20 @@ are not read at all.
 
 **Search.** The sources and the ranking are the quick search's own (`quick_search::search_local`: apps, bookmarks, the web;
 `quick_search::search_files`: the name index), shared, not copied. The dock process does not hold the name index (memory), so the
-files come from the running rustyfiles over pipes (`search_pipe.rs`): the dock writes `\x01qs-files <id> <query>` to the main app's
-SEARCH pipe (`rustyfiles-search`, served only by a main app that knows the protocol: on the ordinary instance pipe a main app from
+files come from the running Moon Explorer over pipes (`search_pipe.rs`): the dock writes `\x01qs-files <id> <query>` to the main app's
+SEARCH pipe (`moon-explorer-search`, served only by a main app that knows the protocol: on the ordinary instance pipe a main app from
 before this would read every keystroke as a launch argument, open an error tab and raise its window; with an older main app running
 the dock simply finds no search pipe and says "no main app"), the main app searches its index on a thread of its own and writes
 `\x01qs-files-reply <id> <state> <hits>` to the dock's pipe (these pipes are one-way, so there are two). Apps and the rest answer within a frame or two from a worker thread
 (about 1.2 ms per keystroke in a debug build, 273 apps and the bookmarks); the files arrive after them and slot in after the apps
 without moving the row the user has moved to (the selection follows the row, not its number), and an Enter before they arrive waits
 for them only when the first row is not an app. The files of the previous query stay on the screen until the answer for the new query
-replaces them (rows that vanish at every keystroke and come back make the list jump). If no rustyfiles is running the dock starts one
-without a window (`rustyfiles.exe --no-window`) by itself, at most once a minute (a user with "run in the background" off saw no files
+replaces them (rows that vanish at every keystroke and come back make the list jump). If no Moon Explorer is running the dock starts one
+without a window (`moon-explorer.exe --no-window`) by itself, at most once a minute (a user with "run in the background" off saw no files
 and did not notice the row that offered it, 2026-11-23), and asks again when it answers; if that fails there is one row that says so
 and starts it when chosen. That
 process has no window and no tray icon, so it ends itself after 10 minutes without a request for files, if no window has been opened
-in it by then (`search_pipe::watch_idle`; a window opened in it makes it an ordinary rustyfiles). The field in the left island shows what is
+in it by then (`search_pipe::watch_idle`; a window opened in it makes it an ordinary Moon Explorer). The field in the left island shows what is
 typed in the panel (the island is never activated, so it cannot take keys itself).
 
 ## The Start panel grows out of the left island (setting "Paneller adalardan büyüyerek açılsın" / Panels grow out of the islands)
@@ -930,7 +930,7 @@ the view: `rf-app/src/dock/start_drag.rs` (a child of `start.rs`); the island's 
   is the user's choice). A RECOMMENDED FILE is the real file, and the file drag starts the moment the press has moved. An APP is its Start-menu
   shortcut (`startdrag::shortcut_of`: the `.lnk` in the all-users or the user's Programs folder whose file name, or the name the folder's
   `desktop.ini` shows for it, is the app's name; the folders are walked once a minute with std only), and the drag carries a COPY of it made in
-  `%TEMP%\rustyfiles-start-drag\<unique>\`, so a target that moves by default (a same-drive drop in a program that ignores the allowed effects)
+  `%TEMP%\moon-explorer-start-drag\<unique>\`, so a target that moves by default (a same-drive drop in a program that ignores the allowed effects)
   moves the copy and never takes the shortcut out of the Start menu (a move out of the all-users folder would also ask for administrator
   rights); copies older than an hour are removed at the next drag. When the drag starts only the shortcut is LOOKED FOR (a worker thread,
   a read); the copy is written, on a worker thread, when the pointer first leaves the panel, and the system's drag takes over the moment it
@@ -949,7 +949,7 @@ the view: `rf-app/src/dock/start_drag.rs` (a child of `start.rs`); the island's 
   messages without setting the button the look reads, so events that keep coming decide, not the look. A finger held still for 400 ms
   ends the drag), and the panel closing end the drag with nothing changed (the tiles
   go back, the island's highlight goes off). The panel stays open during a drag.
-* WHAT THE TARGET DOES. rustyfiles' own file list and desktop take a dropped file as a file drop and ask `default_transfer`; for these
+* WHAT THE TARGET DOES. Moon Explorer's own file list and desktop take a dropped file as a file drop and ask `default_transfer`; for these
   drags that is a copy (see above). The shortcut's COPY in the temp folder is a copy too, so a move of it would only move the copy.
   Explorer's windows and other programs take COPY or LINK by the effects the drag allows.
 * COST. Off (nothing held): the three listeners and the grid's canvas per frame. A drag: a redraw per mouse move, a 50 ms look at the button,
@@ -1394,7 +1394,7 @@ dock is off every control but the dock switch is dimmed with a line that says wh
 
 ### The one switch (`dock/parts.rs`, `dock/parts_status.rs`)
 
-The dock is ONE switch, "rustyfiles Dock'unu kullan (deneysel)" (`dock_enabled`), and it brings everything the dock needs: the dock with
+The dock is ONE switch, "Moon Explorer Dock'unu kullan (deneysel)" (`dock_enabled`), and it brings everything the dock needs: the dock with
 Start, search and the control centre; our desktop (`shell_desktop_cover`); the programs' tray icons in the dock (`shell_tray_host`);
 Windows' taskbar hidden while it runs and back when it stops (`shell_hide_taskbar`); the Windows key and Alt+Tab opening ours
 (`shell_win_key`, `shell_own_switcher`). Reason: the user, after a day of trying the parts one by one, "when one of them is missing it
@@ -1437,18 +1437,18 @@ dock floats over Explorer's).
   `dock_enabled = true` in its own settings file.
 
 
-* **rustyfiles takvimini kullan** / Use rustyfiles' calendar. On by default. The clock opens the calendar panel; off: it sends Win+N
+* **Moon Explorer takvimini kullan** / Use Moon Explorer's calendar. On by default. The clock opens the calendar panel; off: it sends Win+N
   (Windows' notification centre and calendar), as before.
-* **rustyfiles bildirim panelini kullan** / Use rustyfiles' notification panel. On by default. The bell opens the notification panel
+* **Moon Explorer bildirim panelini kullan** / Use Moon Explorer's notification panel. On by default. The bell opens the notification panel
   and wears a dot while there are notifications; off: it sends Win+N, as before, and the dot's worker and folder watch are not running.
-* **rustyfiles Başlat menüsünü kullan** / Use the rustyfiles Start menu. On by default. The logo opens the Start panel and the search
+* **Moon Explorer Başlat menüsünü kullan** / Use the Moon Explorer Start menu. On by default. The logo opens the Start panel and the search
   field the search; off: the logo sends the Windows key and the field opens the quick search window, as in version 1.
-* **rustyfiles denetim merkezini kullan** / Use the rustyfiles control centre. On by default. The network and volume symbols open the
+* **Moon Explorer denetim merkezini kullan** / Use the Moon Explorer control centre. On by default. The network and volume symbols open the
   control centre; off: they send Win+A (Windows' quick settings), as in version 1. (The symbols themselves keep showing the real state
   either way.)
-* **rustyfiles Dock'unu kullan (deneysel)** / Use the rustyfiles Dock (experimental). Off by default. Switching it on starts the process
-  now and at every start of rustyfiles, with all its parts (see "The one switch"); switching it off stops them and the process. The
-  dock keeps running when rustyfiles' window closes: it is your taskbar.
+* **Moon Explorer Dock'unu kullan (deneysel)** / Use the Moon Explorer Dock (experimental). Off by default. Switching it on starts the process
+  now and at every start of Moon Explorer, with all its parts (see "The one switch"); switching it off stops them and the process. The
+  dock keeps running when Moon Explorer's window closes: it is your taskbar.
 * **Pencereler dock'un altına girmesin** / Keep windows from going under the dock. On by default. The dock registers as an
   application desktop toolbar at the bottom of the primary monitor (the middle island's height plus the margins), so maximised
   windows stop above it, and unregisters on exit. Off: it only floats.
@@ -1499,17 +1499,17 @@ The dock process is told to read the settings file again when any of these chang
 
 ## The process
 
-* `--dock` is a process of its own, like `--bar-preview`. It never hands over to a running rustyfiles and never starts DirectLook.
+* `--dock` is a process of its own, like `--bar-preview`. It never hands over to a running Moon Explorer and never starts DirectLook.
   It owns no tray icon, no hotkey and no name index, does not re-register the file manager or the Open/Save dialogs, and never
   writes the settings: it only reads them.
-* It is a single instance of its own group (`rustyfiles-dock`: a named mutex and a named pipe). The pipe carries one-word lines:
+* It is a single instance of its own group (`moon-explorer-dock`: a named mutex and a named pipe). The pipe carries one-word lines:
   `ping`, `reload` (the settings file changed) and `stop` (undo everything and exit). A second `--dock` greets the first and ends.
-* It reads the settings file again when the main rustyfiles tells it a dock setting changed, and every 5 seconds when the file's
+* It reads the settings file again when the main Moon Explorer tells it a dock setting changed, and every 5 seconds when the file's
   modification time differs (hand edits). A file it cannot read right now is left alone, and the dock keeps the settings it has.
 * Resource use: the middle island repaints only when what it shows changed (about 26 of 28 task-list events in a minute change
   nothing: a repaint asks for a frame, and a frame keeps GPUI's vsync thread following the display for a second). With the renderer
   setting on Auto the dock is kept on the graphics card (`settings::renderer_mode`), so a busy card cannot make it build a software
-  device; a user who chose the software renderer keeps it. The glass shaders are compiled when rustyfiles is built (`rf-win/build.rs`),
+  device; a user who chose the software renderer keeps it. The glass shaders are compiled when Moon Explorer is built (`rf-win/build.rs`),
   not at the dock's start.
 * What the glass engine costs (`crates/rf-glass` (once `crates/rf-win/src/glass`), shared with the main window and the popups; measured windowless with
   `examples/glass_session_cost.rs`, `glass_cover_probe.rs`, `glass_capture_check.rs`):
@@ -1561,17 +1561,17 @@ The dock process is told to read the settings file again when any of these chang
     busy monitor at 200 frames a second is 400 to 800 context switches a second in threads that are not ours; the cap cuts that to
     a third of it when frames are the cause. The driver's timer thread (about 100 a second) is there with a device and no frame.
     A session's video memory is the same with one pool buffer as with two (48.5 MiB both), so the pool stays at two.
-* `RUSTYFILES_NO_DOCK=1` keeps a rustyfiles from starting or stopping a dock (automated runs, a second copy for testing).
-* Updates and uninstalling: the dock holds `rustyfiles.exe` open, so the updater's restart and the uninstall hook ask it to stop
-  first; the next start of rustyfiles brings it back while the setting is on.
+* `RUSTYFILES_NO_DOCK=1` keeps a Moon Explorer from starting or stopping a dock (automated runs, a second copy for testing).
+* Updates and uninstalling: the dock holds `moon-explorer.exe` open, so the updater's restart and the uninstall hook ask it to stop
+  first; the next start of Moon Explorer brings it back while the setting is on.
 * Ending: `stop`, or Windows ending the session. The glass is taken off every island, the windows close, the toolbar band is given
   back. If the dock panics, the band is given back from the panic hook before the process aborts. If the dock is killed (Task
   Manager) nothing can run: the band stays registered until Windows notices the dead window (this has not been verified), and the
   dock's next start registers again. If Explorer restarts, the dock hears the `TaskbarCreated` broadcast and registers again.
 * Keystrokes (`SendInput`: Win, Win+A, Win+N, and the Alt tap that lets a window come forward) are sent only as the direct answer to
   your click on that element, never at start-up and never from a timer. Win+A is now only the answer to the network and volume
-  symbols with "rustyfiles denetim merkezini kullan" off; Win+N is the clock's and the bell's only with "rustyfiles takvimini kullan"
-  and "rustyfiles bildirim panelini kullan" off.
+  symbols with "Moon Explorer denetim merkezini kullan" off; Win+N is the clock's and the bell's only with "Moon Explorer takvimini kullan"
+  and "Moon Explorer bildirim panelini kullan" off.
 
 ## Where things are
 

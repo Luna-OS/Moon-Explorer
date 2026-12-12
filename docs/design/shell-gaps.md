@@ -155,7 +155,7 @@ Read whole with `shell-keys.md`. Found and fixed:
 
 `WinMachine` reports a chord of ours when a Windows key (one of them) is down alone, no modifier was held at its press, no other key came before, and `E` or `D`
 goes down. The layer then swallows that press, its auto-repeats and its release (also if it stood down meanwhile), sends ONE mask key for the hold (so
-Windows' own Start does not open on the Windows key's release), and posts `WinCombo`. The host opens a rustyfiles window (`shell:MyComputerFolder`, which we show
+Windows' own Start does not open on the Windows key's release), and posts `WinCombo`. The host opens a Moon Explorer window (`shell:MyComputerFolder`, which we show
 ourselves) or toggles our Show Desktop (`rf_win::desktop::showdesktop::Driver`, kept for the process so it remembers what it minimized). The Windows key
 itself is still never swallowed. Beside Explorer (`live::current() == Beside`) the keys are left to it (`keylayer::combos_wanted`); the host follows the shell window
 (`live::on_shell_changed` -> `keylayer::shell_changed`). `RUSTYFILES_KEYS_LOG_ONLY=1` posts and logs `win+e: would open a file window` and swallows nothing.
@@ -167,7 +167,7 @@ itself and the real mask, `SendInput` and window opening were NOT run.
 | Key | Dead without Explorer | The layer today | Could be handed to |
 |---|---|---|---|
 | Win (tap) | Start | opens our Start panel | - |
-| Win+E | file window | opens a rustyfiles window | - |
+| Win+E | file window | opens a Moon Explorer window | - |
 | Win+D | show desktop | our Show Desktop | - |
 | Alt+Tab | task switcher | our switcher, `shell_own_switcher` | - |
 | Win+R | Run dialog | no | `rf_win::runcmd` / the quick search |

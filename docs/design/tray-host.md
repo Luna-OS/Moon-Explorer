@@ -160,7 +160,7 @@ nine tenths of the width; the window grows upwards from the island and is never 
 5 x 2 and 6 x 5 cells (56 x 56, 216 x 96 and 256 x 216 px); 256 icons (the host's most) fit every screen from about 1100 x 660 logical
 px up.
 
-`rf_win::tray` (rustyfiles' own tray icon) is a different thing and is not touched. Its `Shell_NotifyIcon` calls go to whichever
+`rf_win::tray` (Moon Explorer's own tray icon) is a different thing and is not touched. Its `Shell_NotifyIcon` calls go to whichever
 `Shell_TrayWnd` is first, which with the host on is ours: they pass through the host to Explorer like everybody's.
 
 ## Where the pieces are
@@ -395,7 +395,7 @@ Events (`TrayEvent`) are hints on a bounded queue (1024); a full queue drops hin
   gap is missing from the model until it adds again. Replaying `TaskbarCreated` to repair this was considered and left out: programs
   that ignore it would then be lost from the model, which is worse.
 * **Two copies**: the dock is a single instance per session, so there is one host. A second tray host, of another program, is not a
-  forwarding target (unless asked), and a second copy of rustyfiles.exe is not either (loop guard).
+  forwarding target (unless asked), and a second copy of moon-explorer.exe is not either (loop guard).
 
 ## LOG-ONLY mode
 
@@ -417,11 +417,11 @@ is not a perfect undo, and a clean stop is.
 
 1. **Baseline, read-only.** `cargo run -p rf-win --example trayhost_probe` (or the built exe) and keep the output: exactly one
    `Shell_TrayWnd` window, owned by `explorer.exe`; its rectangle; its property names (`TaskbandHWND` among them). Count the icons in
-   Explorer's tray by eye (and the hidden ones in the overflow) and note a program with taskbar progress (a copy in rustyfiles shows it).
+   Explorer's tray by eye (and the hidden ones in the overflow) and note a program with taskbar progress (a copy in Moon Explorer shows it).
 2. **A test copy with the host in LOG-ONLY mode and NO start broadcast.** Config folder `%TEMP%\rf-tray-try` with a `settings.toml` that contains
-   `shell_tray_host = true`. If a rustyfiles dock of yours is running, a second `--shell` greets it and ends (single instance per
+   `shell_tray_host = true`. If a Moon Explorer dock of yours is running, a second `--shell` greets it and ends (single instance per
    session): close the real dock first and start it again afterwards. Run:
-   `set RUSTYFILES_CONFIG_DIR=%TEMP%\rf-tray-try & set RUSTYFILES_MULTI_INSTANCE=1 & set RUSTYFILES_MUTE=1 & set RUSTYFILES_TRAY_LOG_ONLY=1 & set RUSTYFILES_TRAY_NO_START_BROADCAST=1 & rustyfiles.exe --shell`.
+   `set RUSTYFILES_CONFIG_DIR=%TEMP%\rf-tray-try & set RUSTYFILES_MULTI_INSTANCE=1 & set RUSTYFILES_MUTE=1 & set RUSTYFILES_TRAY_LOG_ONLY=1 & set RUSTYFILES_TRAY_NO_START_BROADCAST=1 & moon-explorer.exe --shell`.
    The log must say `tray host: starting (log only: yes, ..., start broadcast: no)`, then `tray host: window made (log-only: ...); Explorer's tray window found`.
    The start broadcast is left out on purpose for this first run: what it does to Explorer (programs adding icons Explorer already has,
    probe P7) is not measured, and it is the one thing the start does that reaches other programs. The stop broadcast cannot be left

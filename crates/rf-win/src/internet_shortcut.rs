@@ -220,7 +220,7 @@ mod tests {
     #[test]
     fn edits_a_real_file_and_refuses_external_changes() {
         let dir = std::env::temp_dir().join(format!(
-            "rustyfiles-url-{}-{:?}",
+            "moon-explorer-url-{}-{:?}",
             std::process::id(),
             std::thread::current().id()
         ));
@@ -265,7 +265,7 @@ mod tests {
     #[test]
     fn windows_reloads_new_url_after_save() {
         let dir = std::env::temp_dir().join(format!(
-            "rustyfiles-url-shell-{}-{:?}",
+            "moon-explorer-url-shell-{}-{:?}",
             std::process::id(),
             std::thread::current().id()
         ));
@@ -303,7 +303,7 @@ mod tests {
     #[test]
     fn saving_refreshes_windows_reader_in_another_process() {
         let dir = std::env::temp_dir().join(format!(
-            "rustyfiles-url-cross-{}-{:?}",
+            "moon-explorer-url-cross-{}-{:?}",
             std::process::id(),
             std::thread::current().id()
         ));
@@ -340,7 +340,7 @@ mod tests {
     #[test]
     fn saving_utf16_preserves_original_encoding_and_metadata() {
         let dir = std::env::temp_dir().join(format!(
-            "rustyfiles-url-utf16-{}-{:?}",
+            "moon-explorer-url-utf16-{}-{:?}",
             std::process::id(),
             std::thread::current().id()
         ));

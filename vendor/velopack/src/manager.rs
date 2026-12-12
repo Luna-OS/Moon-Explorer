@@ -500,7 +500,7 @@ impl UpdateManager {
             let partial_file = delta_file.with_extension("partial");
 
             info!("Downloading delta package: '{}'", delta.FileName);
-            // rustyfiles: each delta's own download progress goes into the overall 0-70 (it was None, so a single delta showed 0%
+            // Moon Explorer: each delta's own download progress goes into the overall 0-70 (it was None, so a single delta showed 0%
             // until it had arrived, minutes on a slow line: a Discord report, "stuck at 0% for ~10 minutes, then suddenly ready")
             let count = update.DeltasToTarget.len().max(1) as f64;
             let forward = progress.clone().map(|overall| {

@@ -496,7 +496,7 @@ impl HintTimer {
     /// The read was made; `changed`: it found another count than the read before. True when this read made the reads slow down
     /// for the first time (for one line in the log).
     ///
-    /// WHY (issue 824: with rustyfiles' panel on and notifications in the list, Windows' notification service wrote up to 100 MB/s
+    /// WHY (issue 824: with Moon Explorer's panel on and notifications in the list, Windows' notification service wrote up to 100 MB/s
     /// on one machine, build 26300, and stopped when the panel was switched off). The read for the dot is made because the folder of
     /// the notification database changed. On that machine the service seems to write to the folder when the list is read, so each
     /// read set off the next one, every 3 s, for ever. On this PC, the same build, a read writes nothing, so it could not be seen

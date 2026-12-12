@@ -720,7 +720,7 @@ fn reconcile(cx: &mut App) {
 fn sync_corner_patches(cx: &mut App) {
     let radius = cx.try_global::<Settings>().map_or(0, |s| i32::from(s.desktop_corner_radius));
     // with no Explorer's desktop under the covers the left-out row shows Windows' bare dark grey: the whole row is patched then.
-    // The same when the shell window is not Explorer's: with rustyfiles as the shell, ShellAppRuntime (which rf-shellguard starts for
+    // The same when the shell window is not Explorer's: with Moon Explorer as the shell, ShellAppRuntime (which rf-shellguard starts for
     // the Store apps, issue 771) owns a `Progman` that draws no wallpaper, only the solid "Background" colour of Control Panel, and the
     // row was a pink line along every monitor's bottom edge (the user's PC, 2026-12-11: 195 0 82).
     let bare = rf_win::desktop::bare::state_now() == rf_core::desktop::cover::bare::State::Bare
@@ -899,7 +899,7 @@ mod tests {
         // a test copy (its own config folder) with no scratch folder: protected
         assert!(guard(false, true, &names(&["PATH"]), false).is_some());
         // a misspelt name, with or without a test config
-        for typo in ["RUSTYFILES_DESKTOPDIR", "rustyfiles_desktop_folder", "RUSTYFILES_DESKTOP_DIRR"] {
+        for typo in ["RUSTYFILES_DESKTOPDIR", "moon_explorer_desktop_folder", "RUSTYFILES_DESKTOP_DIRR"] {
             assert!(guard(false, false, &names(&[typo]), false).is_some(), "{typo}");
         }
         // the right name alone (set but empty, so not "given") is not a typo
