@@ -1,10 +1,13 @@
-# Builds the Windows installer and the portable ZIP on a Windows runner and publishes them as a
-# GitHub release. It starts either when a version tag (v1.2.3) is pushed, or by hand with
-# "Run workflow" (workflow_dispatch) on a branch: then it releases that commit and creates the tag
-# v<package.json version> itself. The release notes come from docs/releases/<tag>.md, and the tag
-# must match the version in package.json.
 name: Release
 
+# Builds Moon Explorer for x64 and ARM64, packs it with Velopack (Setup.exe, portable zip, update packages) and publishes the GitHub
+# release that installed copies update from. The release notes come from docs/releases/v<version>.md.
+#
+# It starts when a tag like v0.4.0 is pushed, or by hand (Actions > Release > Run workflow) on main: then it releases that commit
+# and creates the tag v<version> itself, the version being the workspace's in Cargo.toml.
+#
+# A BETA is a version with a hyphen (0.5.0-beta.1). It is published as a GitHub PRE-RELEASE: installed copies leave pre-releases out
+# when they look for updates (unless their beta switch is on, or they are a beta themselves).
 on:
   push:
     tags: ["v*"]
@@ -14,59 +17,169 @@ permissions:
   contents: write
 
 jobs:
+  # x64 and ARM64 are built side by side on two runners: one after the other on the same runner they took ~16 + ~15 minutes, and
+  # neither needs the other. Each hands its program files to the release job below as an artifact.
+  build:
+    name: build (${{ matrix.arch }})
+    runs-on: windows-latest
+    strategy:
+      matrix:
+        include:
+          - arch: x64
+            rust-target: x86_64-pc-windows-msvc
+            # (the runner's own target: built as before, without --target, into target/release)
+            target-args: ""
+            out: target/release
+            dir: publish
+          - arch: arm64
+            rust-target: aarch64-pc-windows-msvc
+            # Windows on ARM, cross-compiled on the x64 runner (ring needs clang for it; the runner image has LLVM on its PATH)
+            target-args: --target aarch64-pc-windows-msvc
+            out: target/aarch64-pc-windows-msvc/release
+            dir: publish-arm64
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust
+        # the "stable" branch, pinned to its commit (pinned, it needs the toolchain named)
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca
+        with:
+          toolchain: stable
+          targets: ${{ matrix.rust-target }}
+      - name: Build cache
+        # v2, pinned to its commit
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+        with:
+          # (only read: a tag can restore only from main's caches, which cache.yml makes)
+          shared-key: release-${{ matrix.arch }}
+          save-if: false
+      - name: Build
+        # (rf-shellguard: the small program that puts Explorer's taskbar back if the dock dies; without it the dock leaves the taskbar alone)
+        # (rf-elevate: the helper behind the switch for the jobs that need administrator rights; without it the switch says so)
+        # (--locked: the release is built from Cargo.lock as committed, the way CI builds ARM64, and stops if the lock is out of date)
+        # (rf-launcher: our own launcher, put in place of Velopack's stub while packing; see scripts/vpk-sign.ps1)
+        run: cargo build --release --locked ${{ matrix.target-args }} -p rf-app -p rf-dialog -p rf-shellguard -p rf-elevate -p rf-launcher
+      - name: Collect files
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory ${{ matrix.dir }} | Out-Null
+          $a = '${{ matrix.out }}'
+          Copy-Item "$a/moon-explorer.exe", "$a/directlook.exe", "$a/moon-explorer-shellguard.exe", "$a/moon-explorer-elevated.exe", "$a/moon-explorer-launcher.exe", "$a/moon_explorer_dialog.dll", LICENSE ${{ matrix.dir }}
+      - name: Upload
+        # v7.0.2, pinned to its commit
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ${{ matrix.dir }}
+          path: ${{ matrix.dir }}
+          if-no-files-found: error
+          retention-days: 1
+
   release:
+    needs: build
     runs-on: windows-latest
     steps:
-      # Keep LF line endings (Prettier checks for them); Windows runners convert to CRLF by default.
-      - run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
+      - name: Program files (x64)
+        # v8.0.2, pinned to its commit
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
-          node-version: 22
-          cache: npm
-
-      - name: Work out the tag and check it against package.json
-        shell: bash
+          name: publish
+          path: publish
+      - name: Program files (ARM64)
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: publish-arm64
+          path: publish-arm64
+      - name: Version
+        id: v
+        shell: pwsh
         run: |
-          version="$(node -p "require('./package.json').version")"
-          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
-            tag="$GITHUB_REF_NAME"
-            if [ "v$version" != "$tag" ]; then
-              echo "::error::Tag $tag doesn't match package.json version $version"
-              exit 1
-            fi
-          else
-            tag="v$version"
-            if git ls-remote --exit-code --tags origin "refs/tags/$tag" > /dev/null; then
-              echo "::error::$tag already exists; raise the version in package.json first"
-              exit 1
-            fi
-          fi
-          test -f "docs/releases/$tag.md" || {
-            echo "::error::docs/releases/$tag.md is missing"
-            exit 1
+          # the workspace version (the first version = line of Cargo.toml, under [workspace.package])
+          $v = (Select-String -Path Cargo.toml -Pattern '^version = "([^"]+)"' | Select-Object -First 1).Matches[0].Groups[1].Value
+          if ('${{ github.ref_type }}' -eq 'tag') {
+            $tag = '${{ github.ref_name }}'
+            if ("v$v" -ne $tag) { throw "Tag $tag doesn't match the version in Cargo.toml ($v)" }
+          } else {
+            $tag = "v$v"
+            git ls-remote --exit-code --tags origin "refs/tags/$tag" | Out-Null
+            if ($LASTEXITCODE -eq 0) { throw "$tag already exists; raise the version in Cargo.toml first" }
+            $global:LASTEXITCODE = 0
           }
-          echo "TAG=$tag" >> "$GITHUB_ENV"
-          echo "VERSION=$version" >> "$GITHUB_ENV"
-
-      - run: npm ci
-      - run: npm run lint
-      - run: npx prettier --check .
-      - run: npm test
-      - run: npm run build
-      # Only build here; the release is published below with gh.
-      - run: npx electron-builder --win --publish never
-
-      - name: Publish the release
-        shell: bash
+          if (-not (Test-Path "docs/releases/$tag.md")) { throw "docs/releases/$tag.md is missing" }
+          "version=$v" | Out-File -Append $env:GITHUB_OUTPUT
+          "tag=$tag" | Out-File -Append $env:GITHUB_OUTPUT
+          "pre=$(if ($v.Contains('-')) { 'true' } else { 'false' })" | Out-File -Append $env:GITHUB_OUTPUT
+      - name: Launcher out of the program files
+        # moon-explorer-launcher.exe came with the program files , but it is not one of
+        # them: it takes the place of Velopack's stub at the root (scripts/vpk-sign.ps1), so it must not be packed into current\.
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory launcher/x64, launcher/arm64 -Force | Out-Null
+          Move-Item publish/moon-explorer-launcher.exe launcher/x64/
+          Move-Item publish-arm64/moon-explorer-launcher.exe launcher/arm64/
+      - name: Install vpk
+        # same version as the velopack crate in crates/rf-app/Cargo.toml
+        run: dotnet tool install -g vpk --version 1.2.161
+      - name: Previous release (for delta updates)
+        continue-on-error: true
+        # (a beta is packed against the newest release of any kind, a release against the newest release that is not a beta)
+        run: vpk download github --repoUrl https://github.com/${{ github.repository }} --token ${{ github.token }} ${{ steps.v.outputs.pre == 'true' && '--pre' || '' }}
+      - name: Pack
+        # (--signTemplate: Velopack hands every file it would sign to scripts/vpk-sign.ps1, which puts our launcher in place of its
+        # stub, the file antivirus engines flag; issues 1200 and 1507)
+        run: vpk pack -u moon-explorer -v ${{ steps.v.outputs.version }} --releaseNotes docs/releases/${{ steps.v.outputs.tag }}.md -p publish -e moon-explorer.exe --packTitle "Moon Explorer" --packAuthors "Luna" -i crates/rf-app/assets/moon-explorer.ico -s crates/rf-app/assets/splash.gif --splashProgressColor "#b9aefb" --signParallel 1 --signTemplate "powershell -NoProfile -ExecutionPolicy Bypass -File ${{ github.workspace }}/scripts/vpk-sign.ps1 ${{ github.workspace }}/launcher/x64/moon-explorer-launcher.exe {{file}}"
+      # ARM64 is a Velopack channel of its own, win-arm64 (x64 stays on the default channel, win, that installed copies already
+      # follow). An installed copy updates from the channel it was packed with, so each architecture only ever takes its own build.
+      # Its files (moon-explorer-win-arm64-Setup.exe, releases.win-arm64.json, ...) are packed into Releases-arm64 and go into the
+      # same GitHub release as the x64 ones.
+      - name: Previous release (ARM64, for delta updates)
+        continue-on-error: true
+        # (there is none before the first release with ARM64: that one is packed without a delta)
+        run: vpk download github -c win-arm64 -o Releases-arm64 --repoUrl https://github.com/${{ github.repository }} --token ${{ github.token }} ${{ steps.v.outputs.pre == 'true' && '--pre' || '' }}
+      - name: Pack (ARM64)
+        run: vpk pack -u moon-explorer -v ${{ steps.v.outputs.version }} --releaseNotes docs/releases/${{ steps.v.outputs.tag }}.md -r win-arm64 -c win-arm64 -o Releases-arm64 -p publish-arm64 -e moon-explorer.exe --packTitle "Moon Explorer" --packAuthors "Luna" -i crates/rf-app/assets/moon-explorer.ico -s crates/rf-app/assets/splash.gif --splashProgressColor "#b9aefb" --signParallel 1 --signTemplate "powershell -NoProfile -ExecutionPolicy Bypass -File ${{ github.workspace }}/scripts/vpk-sign.ps1 ${{ github.workspace }}/launcher/arm64/moon-explorer-launcher.exe {{file}}"
+      - name: Check that our launcher was packed
+        # nothing goes out with Velopack's stub by mistake: the portable zips' root moon-explorer.exe must be our launcher
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          foreach ($pair in @(@('Releases/moon-explorer-win-Portable.zip', 'launcher/x64/moon-explorer-launcher.exe'), @('Releases-arm64/moon-explorer-win-arm64-Portable.zip', 'launcher/arm64/moon-explorer-launcher.exe'))) {
+            $z = [IO.Compression.ZipFile]::OpenRead((Resolve-Path $pair[0]))
+            $e = $z.Entries | Where-Object FullName -eq 'moon-explorer.exe'
+            $tmp = New-TemporaryFile
+            [IO.Compression.ZipFileExtensions]::ExtractToFile($e, $tmp.FullName, $true)
+            $z.Dispose()
+            $a = (Get-FileHash $tmp.FullName).Hash; $b = (Get-FileHash $pair[1]).Hash
+            if ($a -ne $b) { throw "$($pair[0]): the root moon-explorer.exe is not our launcher" }
+            Write-Host "$($pair[0]): root moon-explorer.exe is our launcher"
+          }
+      - name: Tag
+        # a run by hand releases this commit under the version's tag
+        if: github.ref_type != 'tag'
+        shell: pwsh
+        run: |
+          git tag ${{ steps.v.outputs.tag }} ${{ github.sha }}
+          git push origin ${{ steps.v.outputs.tag }}
+      - name: Publish
+        if: steps.v.outputs.pre != 'true'
+        run: vpk upload github --repoUrl https://github.com/${{ github.repository }} --token ${{ github.token }} --publish --releaseName "Moon Explorer ${{ steps.v.outputs.version }}" --tag ${{ steps.v.outputs.tag }}
+      - name: Publish (beta)
+        if: steps.v.outputs.pre == 'true'
+        shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-        # --target creates the tag on this commit when it doesn't exist yet (a manual run).
+        # Uploaded as a DRAFT, then made public and marked pre-release in ONE call: there is no moment at which a beta is a public
+        # ordinary release that an installed copy could take.
         run: |
-          gh release create "$TAG" \
-            "release/Moon-Explorer-Setup-$VERSION.exe" \
-            "release/Moon-Explorer-$VERSION-win-x64.zip" \
-            --target "$GITHUB_SHA" \
-            --title "Moon Explorer $VERSION" \
-            --notes-file "docs/releases/$TAG.md"
+          vpk upload github --repoUrl https://github.com/${{ github.repository }} --token ${{ github.token }} --pre --releaseName "Moon Explorer ${{ steps.v.outputs.version }}" --tag ${{ steps.v.outputs.tag }}
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          gh release edit ${{ steps.v.outputs.tag }} --repo ${{ github.repository }} --draft=false --prerelease
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Publish (ARM64)
+        # Added to the release the x64 upload made, once it is public (a beta is a pre-release by then, so it never shows as an
+        # ordinary release here either)
+        run: vpk upload github -c win-arm64 -o Releases-arm64 --merge --repoUrl https://github.com/${{ github.repository }} --token ${{ github.token }} ${{ steps.v.outputs.pre == 'true' && '--pre' || '--publish' }} --releaseName "Moon Explorer ${{ steps.v.outputs.version }}" --tag ${{ steps.v.outputs.tag }}
+      - name: Release notes
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release edit ${{ steps.v.outputs.tag }} --repo ${{ github.repository }} --notes-file docs/releases/${{ steps.v.outputs.tag }}.md

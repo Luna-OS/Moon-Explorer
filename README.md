@@ -1,81 +1,84 @@
-# Moon-Explorer
+<p align="center">
+  <img alt="Moon Explorer" src="crates/rf-app/assets/moon-explorer.png" width="96">
+</p>
 
-Moon Explorer – your files, calmly under the moon. A file explorer for Windows in the
-Luna-OS "Moon" family (MoonDisk, MoonTask, Moon Browser).
+<h1 align="center">Moon Explorer</h1>
 
-![Moon Explorer, night theme](docs/screenshots/desktop/icons.png)
+<p align="center">
+  <b>A fast file manager for Windows, calmly under the moon.</b><br>
+  Native Rust, drawn on the GPU: tabs, dual panes, archives that open like folders, a preview on <kbd>Space</kbd>,
+  and the Moon night-sky look.
+</p>
 
-## Run the desktop app
+<p align="center">
+  <a href="https://github.com/Luna-OS/Moon-Explorer/releases/latest"><b>Download for Windows</b></a>
+</p>
 
-```sh
-npm install
-npm run app        # build the UI and start the Electron app on your real files
-npm run app:dev    # the same with the Vite dev server and hot reload
-```
+## Based on rustyfiles
 
-## Package it
+Moon Explorer is built on [rustyfiles](https://github.com/gelenmedya/rustyfiles) by Özer Güzel, a file manager written from
+scratch in Rust that never waits on the disk. rustyfiles is MIT licensed; its copyright notice is kept in [LICENSE](LICENSE). The
+engine, the features and the speed are rustyfiles'. Moon Explorer adds the Moon look:
 
-```sh
-npm run dist
-```
+- the Moon palette in the night and day themes (night blues, the lavender accent, cream text), instead of Windows' greys and accent
+  colour;
+- the Moon Explorer name, icon, wordmark and update splash;
+- updates from this repository's releases.
 
-This writes to `release/`:
+The code was imported at upstream commit
+[`d828539`](https://github.com/gelenmedya/rustyfiles/commit/d8285397113e578b341c5aeb1e906e12cf350cbd) (2026-12-12). Issue numbers
+in code comments ("issue 93") refer to the rustyfiles tracker.
 
-- `Moon-Explorer-Setup-<version>.exe`: the Windows installer (per user, no admin rights, Start menu and desktop shortcut)
-- `Moon-Explorer-<version>-win-x64.zip`: a portable build; unzip it and run `Moon Explorer.exe`
-
-The installer has the Moon look (a night-sky picture on the welcome and finish pages, the logo in the
-page header), and its last page offers **Use as default file manager**. Uninstalling gives folders back
-to Windows Explorer first. Its pages are in `build/installer.nsh`.
-
-![The installer's welcome page](docs/screenshots/installer/welcome.png)
-
-`npm run icons` re-renders the app icons in `build/` from `public/moon-explorer-logo.svg`, and the
-installer pictures (`build/*.bmp`) from `build/installer/*.svg`.
-
-### Release
-
-Set the version in `package.json` (`npm version <x.y.z> --no-git-tag-version`), write the notes in
-`docs/releases/v<x.y.z>.md`, merge, then push the tag `v<x.y.z>`, or start the Release workflow
-by hand (Actions → Release → Run workflow on `main`), which creates the tag itself. The workflow
-(`.github/workflows/release.yml`) checks and tests the code on Windows, builds the installer and
-the ZIP, and publishes them as a GitHub release with those notes.
-
-## Development
-
-```sh
-npm run dev        # the UI alone in a browser (http://localhost:1420), on an in-memory demo file system
-npm run build      # typecheck + production build
-npm test           # vitest
-npm run lint
-```
-
-## What it does
-
-Tabs, two panes side by side, a command palette, Quick Look, live search through subfolders
-(also inside files), folder sizes, bulk rename, undo, ZIP and more. See
-[docs/desktop-app.md](docs/desktop-app.md) for the features, the keyboard shortcuts and how the
-pieces fit together.
+Up to 0.3.4, Moon Explorer was an Electron app. That version is in the history and in the
+[0.3.4 release](https://github.com/Luna-OS/Moon-Explorer/releases/tag/v0.3.4).
 
 ## Default file manager
 
-**Settings → Use as default file manager** lets folders, drives, This PC and Win+E open in Moon Explorer
-instead of Windows Explorer (per user, no admin rights, switch back any time). See
-[docs/default-file-manager.md](docs/default-file-manager.md).
+Moon Explorer can open folders for Windows: Win+E, folders on the desktop and other programs' "Show in folder". A new install turns
+this on at its first start, unless another file manager already opens folders (then Home › Quick setup offers it). The switch is in
+Settings, and turning it off or uninstalling gives Windows its own handling back.
 
-## Theme
+## Privacy
 
-All styling lives in `src/theme/` with `src/theme/tokens.css` as the single
-source of truth. See [docs/theme.md](docs/theme.md) for the shared Moon
-palette, typography and components, and which sibling app each value comes from.
+No telemetry, no analytics, no accounts. The few connections it can make (updates, the add-on catalogue, and features you turn on)
+are listed in [PRIVACY.md](PRIVACY.md).
 
-## Custom drive icons
+## Building
 
-Right-click a drive and choose **Change icon…** to give it a built-in icon,
-a tint or your own image. See [docs/drive-icons.md](docs/drive-icons.md).
+Windows 11 with the Rust toolchain (stable):
 
-## Language
+```
+cargo test -p rf-app -p rf-win -p rf-core
+cargo run -p rf-app --bin moon-explorer -- C:\some\folder
+cargo build --release -p rf-app -p rf-dialog -p rf-shellguard -p rf-elevate -p rf-launcher
+```
 
-The app UI and everything in this repository (code, identifiers, comments,
-tests, docs, commit messages, pull requests) are in English, even when a
-request is written in another language. See [CLAUDE.md](CLAUDE.md).
+Try changes in a copy with its own settings, never on your real ones: set `RUSTYFILES_CONFIG_DIR` to an empty folder and
+`RUSTYFILES_MULTI_INSTANCE=1`.
+
+From Linux the Windows build can be type-checked with [cargo-xwin](https://github.com/rust-cross/cargo-xwin):
+
+```
+cargo xwin check --target x86_64-pc-windows-msvc --workspace --all-targets
+```
+
+## Layout
+
+| Folder | What it is |
+|---|---|
+| `crates/rf-app` | the interface (GPUI); the palette is in `src/theme.rs` |
+| `crates/rf-win` | everything that talks to Windows (default file manager, shell, drives, copying) |
+| `crates/rf-core`, `rf-archive`, `rf-convert` | the shared engine: history, archives, the converter |
+| `crates/rf-dialog` | the Open/Save dialog DLL (off unless turned on in Settings) |
+| `crates/rf-shellguard`, `rf-elevate`, `rf-launcher` | helpers: the shell guard, the elevated helper, the launcher |
+| `docs/releases` | release notes, one file per version |
+
+## Releases
+
+Raise `version` under `[workspace.package]` in `Cargo.toml`, add `docs/releases/v<version>.md`, merge, then run
+Actions › Release › Run workflow on `main`. It builds x64 and ARM64, packs them with Velopack (Setup.exe, portable zip, update
+packages) and publishes the release with the tag `v<version>`.
+
+## License
+
+MIT. Copyright (c) 2026 Özer Güzel (rustyfiles) and Luna (Moon Explorer). See [LICENSE](LICENSE).

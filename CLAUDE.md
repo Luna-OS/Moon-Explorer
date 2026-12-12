@@ -1,45 +1,39 @@
 # Moon Explorer – instructions for agents
 
-## Language: English only
+Moon Explorer is a native Rust file manager for Windows, built on
+[rustyfiles](https://github.com/gelenmedya/rustyfiles) (MIT) with the Moon look. See README.md for the
+layout.
 
-Everything in this repository and in the app is written in **English**. This
-applies even when a request, issue or task description is written in German
-(or any other language): translate the intent, and write the result in English.
-If a task hands you a non-English UI label to use, translate it. For example,
-the default-file-manager toggle is labelled **"Use as default file manager"**.
+## Language: English
 
-That covers:
+Everything we write in this repository is in **English**, even when a request is written in German (or
+any other language): code comments, identifiers, log messages, test names, docs, commit messages, PR
+titles and descriptions. If a task hands you a non-English UI label, translate it.
 
-- **App UI:** labels, menus, buttons, settings, dialogs, toasts, error
-  messages, tooltips, `aria-label`/`title`/`alt` text, placeholders and sample
-  data.
-- **Code:** identifiers (variables, functions, types, components, CSS
-  classes, storage keys), code comments, log messages and test names.
-- **Files and docs:** file and folder names, README, `docs/`, changelogs.
-- **Git and GitHub:** commit messages, PR titles and descriptions, review
-  comments.
+One exception comes from upstream and stays: the translation system is keyed by **Turkish** text.
+Interface texts are written as `t!("Türkçe metin")`, with the English in `crates/rf-app/src/i18n_en.rs`
+(the key is the Turkish text, its id the FNV-1a 32 hash in `crates/rf-app/locales/_source.json`). For a
+new text, add both the Turkish key and the English, then run `python scripts/i18n_source.py`. If you do
+not know Turkish, put the English in both places. Do not hand-edit `crates/rf-app/locales/*.json` ids.
 
-Before opening a pull request, check your changes for umlauts and German words
-(for example the German words for file, folder, settings and default):
+## Upstream code
 
-```sh
-git diff origin/main --name-only | xargs grep -n -P "[\x{C4}\x{D6}\x{DC}\x{E4}\x{F6}\x{FC}\x{DF}]"
-```
-
-Proper names and user data (such as a user's own folder names) are fine; the
-text that the app and the repo provide must be English.
-
-If the app gets translations later, English stays the source language: the
-English strings live in the code, and other languages go in separate locale
-files.
+- Keep the upstream structure and style: do not reformat files (`cargo fmt` is not used in this tree)
+  and do not rename crates or modules.
+- Keep the MIT notice of rustyfiles in LICENSE and the "Based on rustyfiles" credit (README, About page).
+- The donation strip (`installer::DONATE_STRIP`) stays off: its messages speak as the upstream author.
+- Nothing may wait on the interface thread: disk, shell and network calls run on a background executor.
 
 ## Checks before a pull request
 
-All of these must pass before you open or update a pull request:
+There is no Windows machine in a cloud session, so check what you can:
 
 ```sh
-npm run build
-npm run lint
-npm test
-npx prettier --check .
+cargo xwin check --target x86_64-pc-windows-msvc --workspace --all-targets
+cargo test --locked -p rf-core -p rf-archive --target x86_64-unknown-linux-gnu
+python scripts/i18n_check.py
+python scripts/i18n_source.py --check
 ```
+
+The CI workflow runs `cargo test --workspace` and the release build on Windows for every pull request.
+Some rf-convert tests use Windows paths and only pass on Windows.
