@@ -2381,6 +2381,11 @@ mod tests {
     /// is not held up for the call's few milliseconds every ten seconds.
     #[test]
     fn the_permission_check_is_not_made_on_the_engine_thread() {
+        // The test thread holds the process's multithreaded apartment for the whole test, as the engine thread does: when the helper
+        // thread leaves the apartment it then never takes it down under a WinRT call of this thread. And the inline comparison below is
+        // made only after the helper's check has ended, so the two never run at the same time. (Either let the rf-glass test process
+        // end with an access violation now and then on the GitHub Windows runner, at this test.)
+        let _apartment = super::Apartment::enter();
         let mut e = idle_engine(CaptureMode::Session);
         // not due yet: nothing starts
         assert!(e.access_tick(Instant::now()).is_none());
@@ -2392,26 +2397,26 @@ mod tests {
         let started_in = t.elapsed();
         assert!(first.is_none(), "the answer cannot be there yet");
         assert!(e.access_job.is_some(), "a check is running on its own thread");
-        // the same call made inline, for comparison: in an apartment, as every caller of `wgc::access` makes it (the helper thread
-        // above, the engine thread, `check`). Outside one the WinRT call is not defined, and on the GitHub Windows runner it ended the
-        // test process with an access violation.
-        let _apartment = super::Apartment::enter();
-        let t = Instant::now();
-        let inline = wgc::access();
-        let inline_took = t.elapsed();
-        let t = Instant::now();
-        let _ = wgc::access();
-        println!("starting the check took {started_in:?}; the same check inline took {inline_took:?} (first call of a process), then {:?}", t.elapsed());
         // no second check is started while one runs; the answer arrives
         let deadline = Instant::now() + Duration::from_secs(10);
+        let mut reported = None;
         while e.access_job.is_some() && Instant::now() < deadline {
             std::thread::sleep(Duration::from_millis(5));
             // a refusal is reported once, as the reason; anything else is dropped
             if let Some(why) = e.access_tick(Instant::now()) {
-                assert!(matches!(inline, Access::Not(_)), "a refusal was reported but the inline check said {inline:?}: {why}");
+                assert!(reported.is_none(), "a refusal is reported once");
+                reported = Some(why);
             }
         }
         assert!(e.access_job.is_none(), "the check finished");
+        // the same call made inline, for comparison: what the helper reported is what it says
+        let t = Instant::now();
+        let inline = wgc::access();
+        let inline_took = t.elapsed();
+        println!("starting the check took {started_in:?}; the same check inline took {inline_took:?}");
+        if let Some(why) = reported {
+            assert!(matches!(inline, Access::Not(_)), "a refusal was reported but the inline check said {inline:?}: {why}");
+        }
         // and the next one is only due after ACCESS_CHECK_EVERY
         assert!(e.access_tick(Instant::now()).is_none());
         assert!(e.access_job.is_none());

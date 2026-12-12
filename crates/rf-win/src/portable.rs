@@ -114,12 +114,16 @@ pub fn data_dir() -> Option<PathBuf> {
     .clone()
 }
 
-/// The portable copy's own launcher, `<root>\moon-explorer.exe`: Velopack's stub beside `current\`, which an update leaves where it is.
+/// The name of the portable copy's launcher at its root. Velopack names it after the package title (`vpk pack --packTitle`,
+/// .github/workflows/release.yml), not after the program in `current\` (`moon-explorer.exe`): upstream's were the same word.
+pub const LAUNCHER_FILE: &str = "Moon Explorer.exe";
+
+/// The portable copy's own launcher, `<root>\Moon Explorer.exe`: Velopack's stub beside `current\`, which an update leaves where it is.
 /// `None` for an installed copy, or a portable folder without one.
 pub fn launcher() -> Option<PathBuf> {
     data_dir()?;
     let exe = std::env::current_exe().ok()?;
-    let stub = exe.parent()?.parent()?.join(exe.file_name()?);
+    let stub = exe.parent()?.parent()?.join(LAUNCHER_FILE);
     stub.is_file().then_some(stub)
 }
 

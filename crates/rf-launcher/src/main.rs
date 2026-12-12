@@ -1,4 +1,4 @@
-//! moon-explorer-launcher: put at the root of the install folder and of the portable zip as `moon-explorer.exe`, in place of Velopack's
+//! moon-explorer-launcher: put at the root of the install folder and of the portable zip as `Moon Explorer.exe`, in place of Velopack's
 //! execution stub. Defender (Trojan:Win32/Wacatac !ml, issues 1200 and 1507) and other engines flag that stub: it is Velopack's
 //! prebuilt binary with the app's icon and version written into it while packing, a new unsigned file every release. This one is
 //! built from our source and says what it is.

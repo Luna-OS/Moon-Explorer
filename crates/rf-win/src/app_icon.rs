@@ -9,8 +9,8 @@ use std::path::{Path, PathBuf};
 
 use crate::shortcut;
 
-/// The name Velopack gives the shortcuts (the package title).
-const LINK: &str = "moon-explorer.lnk";
+/// The name Velopack gives the shortcuts: the package title (`vpk pack --packTitle`, .github/workflows/release.yml).
+const LINK: &str = "Moon Explorer.lnk";
 
 /// The places Moon Explorer's shortcuts are kept in: the Start menu's programs, the desktop, the taskbar's pins.
 pub fn candidates() -> Vec<PathBuf> {
