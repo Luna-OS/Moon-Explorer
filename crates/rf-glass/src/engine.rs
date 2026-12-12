@@ -2392,7 +2392,10 @@ mod tests {
         let started_in = t.elapsed();
         assert!(first.is_none(), "the answer cannot be there yet");
         assert!(e.access_job.is_some(), "a check is running on its own thread");
-        // the same call made inline, for comparison
+        // the same call made inline, for comparison: in an apartment, as every caller of `wgc::access` makes it (the helper thread
+        // above, the engine thread, `check`). Outside one the WinRT call is not defined, and on the GitHub Windows runner it ended the
+        // test process with an access violation.
+        let _apartment = super::Apartment::enter();
         let t = Instant::now();
         let inline = wgc::access();
         let inline_took = t.elapsed();
