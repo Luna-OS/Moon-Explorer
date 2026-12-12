@@ -138,19 +138,25 @@ jobs:
       - name: Pack (ARM64)
         run: vpk pack -u moon-explorer -v ${{ steps.v.outputs.version }} --releaseNotes docs/releases/${{ steps.v.outputs.tag }}.md -r win-arm64 -c win-arm64 -o Releases-arm64 -p publish-arm64 -e moon-explorer.exe --packTitle "Moon Explorer" --packAuthors "Luna" -i crates/rf-app/assets/moon-explorer.ico -s crates/rf-app/assets/splash.gif --splashProgressColor "#b9aefb" --signParallel 1 --signTemplate "powershell -NoProfile -ExecutionPolicy Bypass -File ${{ github.workspace }}/scripts/vpk-sign.ps1 ${{ github.workspace }}/launcher/arm64/moon-explorer-launcher.exe {{file}}"
       - name: Check that our launcher was packed
-        # nothing goes out with Velopack's stub by mistake: the portable zips' root moon-explorer.exe must be our launcher
+        # nothing goes out with Velopack's stub by mistake: the portable zips' root launcher must be ours. Velopack names it after the
+        # package title, "Moon Explorer.exe" (rf_win::portable::LAUNCHER_FILE), not after the program in current\.
         shell: pwsh
         run: |
           Add-Type -AssemblyName System.IO.Compression.FileSystem
           foreach ($pair in @(@('Releases/moon-explorer-win-Portable.zip', 'launcher/x64/moon-explorer-launcher.exe'), @('Releases-arm64/moon-explorer-win-arm64-Portable.zip', 'launcher/arm64/moon-explorer-launcher.exe'))) {
             $z = [IO.Compression.ZipFile]::OpenRead((Resolve-Path $pair[0]))
-            $e = $z.Entries | Where-Object FullName -eq 'moon-explorer.exe'
+            $e = $z.Entries | Where-Object FullName -eq 'Moon Explorer.exe'
+            if (-not $e) {
+              $root = ($z.Entries | Where-Object { $_.FullName -notmatch '/' } | ForEach-Object FullName) -join ', '
+              $z.Dispose()
+              throw "$($pair[0]): no root 'Moon Explorer.exe' (the root holds: $root)"
+            }
             $tmp = New-TemporaryFile
             [IO.Compression.ZipFileExtensions]::ExtractToFile($e, $tmp.FullName, $true)
             $z.Dispose()
             $a = (Get-FileHash $tmp.FullName).Hash; $b = (Get-FileHash $pair[1]).Hash
-            if ($a -ne $b) { throw "$($pair[0]): the root moon-explorer.exe is not our launcher" }
-            Write-Host "$($pair[0]): root moon-explorer.exe is our launcher"
+            if ($a -ne $b) { throw "$($pair[0]): the root Moon Explorer.exe is not our launcher" }
+            Write-Host "$($pair[0]): root Moon Explorer.exe is our launcher"
           }
       - name: Tag
         # a run by hand releases this commit under the version's tag
