@@ -18,6 +18,10 @@ jobs:
           shared-key: test
           # (only read: the caches are made on main by cache.yml, which a pull request or a tag can restore from)
           save-if: false
+      # TEMPORARY: the rf-glass test process crashes (access violation) with the tests in parallel; one at a time, the log shows which one
+      - name: rf-glass tests one at a time (diagnostic)
+        continue-on-error: true
+        run: cargo test -p rf-glass --lib -- --test-threads=1
       - name: Test
         # (--no-fail-fast: every crate's tests run and every failure shows, not only the first test binary's)
         run: cargo test --workspace --no-fail-fast
