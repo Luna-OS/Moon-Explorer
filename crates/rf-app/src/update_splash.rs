@@ -1,5 +1,5 @@
-//! The window shown while an update is applied: the installer's 3-D logo animation (the scene of
-//! tools/splash, as `splash.webp`: full colour, 2x, 30 frames a second) with a running bar,
+//! The window shown while an update is applied: the installer's night-sky animation (made by
+//! tools/make_splash.py, as `splash.webp`: full colour, 2x, 30 frames a second) with a running bar,
 //! instead of Velopack's plain "Installing update" box (its updater shows a splash image only
 //! when installing, not when applying an update).
 //!

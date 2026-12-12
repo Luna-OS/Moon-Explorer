@@ -899,7 +899,7 @@ mod tests {
         // a test copy (its own config folder) with no scratch folder: protected
         assert!(guard(false, true, &names(&["PATH"]), false).is_some());
         // a misspelt name, with or without a test config
-        for typo in ["RUSTYFILES_DESKTOPDIR", "moon_explorer_desktop_folder", "RUSTYFILES_DESKTOP_DIRR"] {
+        for typo in ["RUSTYFILES_DESKTOPDIR", "rustyfiles_desktop_folder", "RUSTYFILES_DESKTOP_DIRR"] {
             assert!(guard(false, false, &names(&[typo]), false).is_some(), "{typo}");
         }
         // the right name alone (set but empty, so not "given") is not a typo

@@ -72,7 +72,8 @@ mod tests {
     fn the_wordmark_is_whole_and_draws() {
         assert!(super::WORDMARK.contains(super::WORDMARK_INK), "the ink the app swaps is in the file");
         let a = super::wordmark_aspect();
-        assert!((3.0..4.5).contains(&a), "{a}");
+        // ("Moon Explorer" beside the logo: about 4.9 times as wide as high)
+        assert!((4.5..5.5).contains(&a), "{a}");
         let nested = super::wordmark_nested(10.0, 20.0, 50.0, "#000000");
         assert!(nested.starts_with("<svg x=\"10\" y=\"20\"") && !nested.contains(super::WORDMARK_INK));
         let img = super::wordmark_image(40, "#000000").expect("drawn");

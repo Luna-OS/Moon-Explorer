@@ -19,7 +19,8 @@ jobs:
           # (only read: the caches are made on main by cache.yml, which a pull request or a tag can restore from)
           save-if: false
       - name: Test
-        run: cargo test --workspace
+        # (--no-fail-fast: every crate's tests run and every failure shows, not only the first test binary's)
+        run: cargo test --workspace --no-fail-fast
 
   build:
     # The release build on a runner of its own, beside the tests: after them on the same runner it added ~20 minutes to every run

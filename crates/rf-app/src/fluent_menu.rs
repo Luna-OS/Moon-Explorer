@@ -2017,7 +2017,8 @@ mod tests {
 
         let dark = tint_monochrome_bgra(&mask, Palette::dark().text);
         assert_eq!(&dark[0..4], &[0, 0, 0, 0], "background stays transparent on dark menu");
-        assert_eq!(&dark[4..7], &[255, 255, 255], "foreground takes dark menu white text colour");
+        // (BGRA: the Moon night text, cream #FBF7F0)
+        assert_eq!(&dark[4..7], &[0xF0, 0xF7, 0xFB], "foreground takes the dark menu's text colour");
         assert!(dark[7] > 200, "foreground stays visible");
 
         let light = tint_monochrome_bgra(&mask, Palette::light().text);

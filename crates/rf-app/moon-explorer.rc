@@ -12,9 +12,9 @@ BEGIN
   BEGIN
     BLOCK "041F04B0"
     BEGIN
-      VALUE "FileDescription", "moon-explorer"
-      VALUE "CompanyName", "Gelen Medya"
-      VALUE "ProductName", "moon-explorer"
+      VALUE "FileDescription", "Moon Explorer"
+      VALUE "CompanyName", "Luna"
+      VALUE "ProductName", "Moon Explorer"
       VALUE "FileVersion", "0.1.0"
       VALUE "ProductVersion", "0.1.0"
       VALUE "OriginalFilename", "moon-explorer.exe"
