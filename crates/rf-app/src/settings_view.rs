@@ -5795,6 +5795,8 @@ fn about(p: &Palette, cx: &mut App) -> Vec<AnyElement> {
             Some("icons8.com"),
             |_, _| open_url("https://icons8.com/icon/Ey9jEx96rxU0/undo"),
         ),
+        // the second archive engine, shipped in the 7zip folder with its License.txt (LGPL, with the unRAR restriction)
+        link_row(p, "7zip-credit", L::Package, "7-Zip, Igor Pavlov", Some("7-zip.org · GNU LGPL"), |_, _| open_url("https://www.7-zip.org/")),
         expander(
             "libs",
             p,

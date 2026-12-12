@@ -18,8 +18,15 @@ jobs:
           shared-key: test
           # (only read: the caches are made on main by cache.yml, which a pull request or a tag can restore from)
           save-if: false
+      - name: 7-Zip for the tests
+        # (the second archive engine; the tests find it in target\debug\7zip, beside their deps folder)
+        shell: pwsh
+        run: scripts/fetch-7zip.ps1 -Arch x64 -Dest target/debug/7zip
       - name: Test
         # (--no-fail-fast: every crate's tests run and every failure shows, not only the first test binary's)
+        # (MOON_EXPLORER_REQUIRE_7Z: the 7-Zip tests fail instead of passing empty if 7-Zip were missing)
+        env:
+          MOON_EXPLORER_REQUIRE_7Z: "1"
         run: cargo test --workspace --no-fail-fast
 
   build:
@@ -41,6 +48,9 @@ jobs:
           save-if: false
       - name: Release build
         run: cargo build --release -p rf-app -p rf-dialog
+      - name: 7-Zip
+        shell: pwsh
+        run: scripts/fetch-7zip.ps1 -Arch x64 -Dest target/release/7zip
       # the build to try from the pull request (Actions > the run > Artifacts): unzip it and start moon-explorer.exe
       - uses: actions/upload-artifact@v4
         with:
@@ -48,6 +58,7 @@ jobs:
           path: |
             target/release/moon-explorer.exe
             target/release/directlook.exe
+            target/release/7zip/
             target/release/moon_explorer_dialog.dll
             LICENSE
           if-no-files-found: error

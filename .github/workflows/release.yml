@@ -64,6 +64,10 @@ jobs:
           New-Item -ItemType Directory ${{ matrix.dir }} | Out-Null
           $a = '${{ matrix.out }}'
           Copy-Item "$a/moon-explorer.exe", "$a/directlook.exe", "$a/moon-explorer-shellguard.exe", "$a/moon-explorer-elevated.exe", "$a/moon-explorer-launcher.exe", "$a/moon_explorer_dialog.dll", LICENSE ${{ matrix.dir }}
+      - name: 7-Zip
+        # the second archive engine (crates/rf-archive/src/sevenzip.rs), as Moon Zip ships it: current\7zip in the install
+        shell: pwsh
+        run: scripts/fetch-7zip.ps1 -Arch ${{ matrix.arch }} -Dest ${{ matrix.dir }}/7zip
       - name: Upload
         # v7.0.2, pinned to its commit
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

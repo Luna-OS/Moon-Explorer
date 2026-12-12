@@ -18685,5 +18685,59 @@
   "key": "1 dosya aramadan sonra değişti, ona dokunulmadı.",
   "tr": "1 dosya aramadan sonra değişti, ona dokunulmadı.",
   "en": "1 file changed since the search and was left alone."
+ },
+ {
+  "id": "a363a71c",
+  "key": "7-Zip bulunamadı: bu iş için Moon Explorer'ın yanındaki 7-Zip gerekiyor",
+  "tr": "7-Zip bulunamadı: bu iş için Moon Explorer'ın yanındaki 7-Zip gerekiyor",
+  "en": "7-Zip was not found: this needs the 7-Zip that comes with Moon Explorer"
+ },
+ {
+  "id": "e05fee09",
+  "key": "7-Zip çalıştırılamadı: {err}",
+  "tr": "7-Zip çalıştırılamadı: {err}",
+  "en": "7-Zip could not be started: {err}"
+ },
+ {
+  "id": "852b9769",
+  "key": "7-Zip hata verdi: {msg}",
+  "tr": "7-Zip hata verdi: {msg}",
+  "en": "7-Zip reported an error: {msg}"
+ },
+ {
+  "id": "33959602",
+  "key": "Bu yöntem bu biçimle kullanılamaz",
+  "tr": "Bu yöntem bu biçimle kullanılamaz",
+  "en": "This method can't be used with this format"
+ },
+ {
+  "id": "e2c678c0",
+  "key": "En hızlı",
+  "tr": "En hızlı",
+  "en": "Fastest"
+ },
+ {
+  "id": "0cf45a21",
+  "key": "Yöntem (7z / ZIP)",
+  "tr": "Yöntem (7z / ZIP)",
+  "en": "Method (7z / ZIP)"
+ },
+ {
+  "id": "9c6890a5",
+  "key": "Arşivi test et",
+  "tr": "Arşivi test et",
+  "en": "Test archive"
+ },
+ {
+  "id": "4880b9c2",
+  "key": "Test ediliyor:",
+  "tr": "Test ediliyor:",
+  "en": "Testing:"
+ },
+ {
+  "id": "3583be17",
+  "key": "{name}: hata yok",
+  "tr": "{name}: hata yok",
+  "en": "{name}: no errors"
  }
 ]

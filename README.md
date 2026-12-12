@@ -32,6 +32,19 @@ in code comments ("issue 93") refer to the rustyfiles tracker.
 Up to 0.3.4, Moon Explorer was an Electron app. That version is in the history and in the
 [0.3.4 release](https://github.com/Luna-OS/Moon-Explorer/releases/tag/v0.3.4).
 
+## Archives, with Moon Zip's engine
+
+Archives open like folders, and Moon Explorer extracts and creates them with its own fast Rust engine (zip, 7z, tar, tar.gz,
+tar.xz, tar.bz2, tar.zst, RAR and ISO reading). Like [Moon Zip](https://github.com/Luna-OS/Moon-Zip), it also ships the official
+**7-Zip** (26.03, `7zip` folder next to the program, fetched and checked by `scripts/fetch-7zip.ps1`), which adds:
+
+- reading, browsing and extracting the formats only 7-Zip knows: CAB, WIM, DMG, DEB, RPM, MSI, VHD(X), SquashFS, ARJ, LZH and more;
+- **Test archive** in the Extract menu;
+- in **Create archive**: the methods LZMA, PPMd and BZip2 for 7z, Deflate64, BZip2 and LZMA for ZIP, beside the six levels
+  (none, fastest, fast, normal, high, maximum), passwords and splitting into parts.
+
+7-Zip is by Igor Pavlov, under the GNU LGPL (with the unRAR restriction); its `License.txt` is in the `7zip` folder.
+
 ## Default file manager
 
 Moon Explorer can open folders for Windows: Win+E, folders on the desktop and other programs' "Show in folder". A new install turns
