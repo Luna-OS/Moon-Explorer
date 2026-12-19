@@ -5,13 +5,14 @@
 <h1 align="center">Moon Explorer</h1>
 
 <p align="center">
-  <b>A fast file manager for Windows, calmly under the moon.</b><br>
+  <b>A fast file manager for Windows and macOS, calmly under the moon.</b><br>
   Native Rust, drawn on the GPU: tabs, dual panes, archives that open like folders, a preview on <kbd>Space</kbd>,
   and the Moon night-sky look.
 </p>
 
 <p align="center">
-  <a href="https://github.com/Luna-OS/Moon-Explorer/releases/latest"><b>Download for Windows</b></a>
+  <a href="https://github.com/Luna-OS/Moon-Explorer/releases/latest/download/moon-explorer-win-Setup.exe"><b>Download for Windows</b></a> ·
+  <a href="https://github.com/Luna-OS/Moon-Explorer/releases/latest/download/moon-explorer-mac.dmg"><b>Download for macOS (beta)</b></a>
 </p>
 
 ## Based on rustyfiles
@@ -51,6 +52,16 @@ Moon Explorer can open folders for Windows: Win+E, folders on the desktop and ot
 this on at its first start, unless another file manager already opens folders (then Home › Quick setup offers it). The switch is in
 Settings, and turning it off or uninstalling gives Windows its own handling back.
 
+## macOS (beta)
+
+The Mac app is rustyfiles' AppKit app over the same Rust core, in the Moon look: tabs, dual pane, every view, Quick Look on
+<kbd>Space</kbd>, archives as folders, bulk rename, disk usage, the Shelf, colour tags, Git status, Connect to Server and Ferry.
+The Dock, the desktop and DirectLook stay on Windows. It needs macOS 26 (Tahoe) on Apple silicon or Intel, and updates itself
+from this repository's releases.
+
+[moon-explorer-mac.dmg](https://github.com/Luna-OS/Moon-Explorer/releases/latest/download/moon-explorer-mac.dmg) is not signed
+with an Apple Developer ID: the first time, open System Settings › Privacy & Security and click **Open Anyway**.
+
 ## Privacy
 
 No telemetry, no analytics, no accounts. The few connections it can make (updates, the add-on catalogue, and features you turn on)
@@ -75,6 +86,9 @@ From Linux the Windows build can be type-checked with [cargo-xwin](https://githu
 cargo xwin check --target x86_64-pc-windows-msvc --workspace --all-targets
 ```
 
+The Mac app builds on a Mac with Xcode 26 and Rust: `macos/build.sh` makes `macos/build/moon-explorer.app`,
+`macos/tools/make-dmg.sh` the disk image. `crates/rf-mac` is a workspace of its own, outside the Windows one.
+
 ## Layout
 
 | Folder | What it is |
@@ -84,12 +98,13 @@ cargo xwin check --target x86_64-pc-windows-msvc --workspace --all-targets
 | `crates/rf-core`, `rf-archive`, `rf-convert` | the shared engine: history, archives, the converter |
 | `crates/rf-dialog` | the Open/Save dialog DLL (off unless turned on in Settings) |
 | `crates/rf-shellguard`, `rf-elevate`, `rf-launcher` | helpers: the shell guard, the elevated helper, the launcher |
+| `macos/`, `crates/rf-mac` | the macOS app (AppKit, Swift) and its bridge to the Rust core (UniFFI) |
 | `docs/releases` | release notes, one file per version |
 
 ## Releases
 
 Raise `version` under `[workspace.package]` in `Cargo.toml`, add `docs/releases/v<version>.md`, merge, then run
-Actions › Release › Run workflow on `main`. It builds x64 and ARM64, packs them with Velopack (Setup.exe, portable zip, update
+Actions › Release › Run workflow on `main`. It builds x64, ARM64 and the Mac app, packs them with Velopack (Setup.exe, portable zip, update
 packages) and publishes the release with the tag `v<version>`.
 
 ## License
