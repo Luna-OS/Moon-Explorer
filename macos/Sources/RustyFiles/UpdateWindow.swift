@@ -154,8 +154,13 @@ final class UpdateSkyView: NSView {
     }
 
     func addButtons(whatsNew: @escaping () -> Void, done: @escaping () -> Void) {
+        // (the closure button of Properties.swift)
         let more = ClosureButton(title: String(localized: "What’s new"), action: whatsNew)
         let ok = ClosureButton(title: String(localized: "Continue"), action: done)
+        for b in [more, ok] {
+            b.bezelStyle = .push
+            b.controlSize = .large
+        }
         ok.keyEquivalent = "\r"
         let row = NSStackView(views: [more, ok])
         row.spacing = 10
@@ -244,21 +249,4 @@ final class UpdateSkyView: NSView {
         let size = s.size()
         s.draw(at: NSPoint(x: bounds.midX - size.width / 2, y: y))
     }
-}
-
-/// A push button that runs a closure.
-private final class ClosureButton: NSButton {
-    private var run: () -> Void = {}
-
-    convenience init(title: String, action: @escaping () -> Void) {
-        self.init(frame: .zero)
-        self.title = title
-        bezelStyle = .push
-        controlSize = .large
-        run = action
-        target = self
-        self.action = #selector(fire)
-    }
-
-    @objc private func fire() { run() }
 }
