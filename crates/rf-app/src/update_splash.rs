@@ -4,8 +4,11 @@
 //! when installing, not when applying an update).
 //!
 //! `restart_to_update` copies this exe to a temporary folder (the installed one is being
-//! replaced) and starts the copy with [`ARG`]; the update is applied silently. The window
-//! closes when the new version's window is on the taskbar, or after two minutes at most.
+//! replaced) and starts the copy with [`ARG`]; the update is applied silently. Under the logo a
+//! line says what happens ("Updating… · 0.6.0 » 0.6.1", as Luma's update window does); when the
+//! new version's window is on the taskbar it says "Updated", the bar fills, and the window closes
+//! a moment later (after two minutes at most). The texts come translated on the command line
+//! (`--status=`, `--done=`, `--versions=`): this copy does not load the settings or the language.
 //!
 //! The frames are decoded one at a time on a helper thread, at their own pace: the window holds
 //! one or two of them (2.4 MB each), never the whole animation.
@@ -14,6 +17,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 pub const ARG: &str = "--update-splash";
@@ -23,9 +27,41 @@ const W: f32 = 520.;
 const H: f32 = 300.;
 /// The bar's colour, as Setup.exe's (`--splashProgressColor`).
 const LAVENDER: u32 = 0xb9aefb;
+/// The bar once the update is in: the mint of the logo's folder.
+const MINT: u32 = 0x6ee7c3;
+const CREAM: u32 = 0xfbf7f0;
+/// How long "Updated" stays before the window goes.
+const SHOW_DONE: Duration = Duration::from_millis(1800);
 const GIVE_UP: Duration = Duration::from_secs(120);
 
+/// The texts under the logo (see the module comment).
+#[derive(Clone, Default, PartialEq, Debug)]
+struct Texts {
+    status: String,
+    done: String,
+    versions: String,
+}
+
+impl Texts {
+    fn from_args(args: impl IntoIterator<Item = String>) -> Self {
+        let mut t = Texts::default();
+        for a in args {
+            if let Some(v) = a.strip_prefix("--status=") {
+                t.status = v.to_string();
+            } else if let Some(v) = a.strip_prefix("--done=") {
+                t.done = v.to_string();
+            } else if let Some(v) = a.strip_prefix("--versions=") {
+                t.versions = v.to_string();
+            }
+        }
+        t
+    }
+}
+
 struct Splash {
+    texts: Texts,
+    /// The new version's window is there: "Updated", a full bar.
+    done: bool,
     frame: Option<Arc<RenderImage>>,
     /// Frames shown before: their textures are released at the next draw.
     old: Vec<Arc<RenderImage>>,
@@ -36,6 +72,9 @@ impl Render for Splash {
         for f in self.old.drain(..) {
             cx.drop_image(f, Some(window));
         }
+        let line = if self.done { &self.texts.done } else { &self.texts.status };
+        let cream = rgb(CREAM);
+        let muted = hsla(0., 0., 1., 0.55);
         div()
             .size_full()
             .relative()
@@ -43,17 +82,37 @@ impl Render for Splash {
             // (a click puts it away: should the new window ever not be seen, nobody needs the Task Manager for this one)
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.quit())
             .children(self.frame.clone().map(|f| img(f).size_full().object_fit(ObjectFit::Cover)))
-            // how far is not known: a stretch of orange runs along the bottom
+            // what happens, in the free sky under the logo
+            .when(!line.is_empty(), |d| {
+                d.child(
+                    div()
+                        .absolute()
+                        .left_0()
+                        .right_0()
+                        .bottom(px(30.))
+                        .flex()
+                        .flex_col()
+                        .items_center()
+                        .gap(px(4.))
+                        .child(div().text_size(px(14.)).font_weight(FontWeight::MEDIUM).text_color(cream).child(line.clone()))
+                        .when(!self.texts.versions.is_empty(), |d| d.child(div().text_size(px(12.)).text_color(muted).child(self.texts.versions.clone()))),
+                )
+            })
             .child(
-                div().absolute().left_0().right_0().bottom_0().h(px(4.)).bg(hsla(0., 0., 1., 0.08)).child(
+                div().absolute().left_0().right_0().bottom_0().h(px(4.)).bg(hsla(0., 0., 1., 0.08)).child(if self.done {
+                    // in: the whole bar, mint
+                    div().absolute().top_0().bottom_0().left_0().right_0().bg(rgb(MINT)).into_any_element()
+                } else {
+                    // how far is not known: a stretch of lavender runs along the bottom
                     div()
                         .absolute()
                         .top_0()
                         .bottom_0()
                         .w(px(W * 0.3))
                         .bg(rgb(LAVENDER))
-                        .with_animation("run", Animation::new(Duration::from_millis(1400)).repeat(), |d, t| d.left(px(-W * 0.3 + t * W * 1.3))),
-                ),
+                        .with_animation("run", Animation::new(Duration::from_millis(1400)).repeat(), |d, t| d.left(px(-W * 0.3 + t * W * 1.3)))
+                        .into_any_element()
+                }),
             )
     }
 }
@@ -125,7 +184,8 @@ pub fn run() {
             is_minimizable: false,
             ..Default::default()
         };
-        let view = match cx.open_window(options, |_, cx| cx.new(|_| Splash { frame: None, old: Vec::new() })) {
+        let texts = Texts::from_args(std::env::args());
+        let view = match cx.open_window(options, |_, cx| cx.new(|_| Splash { texts, done: false, frame: None, old: Vec::new() })) {
             Ok(w) => w,
             Err(e) => {
                 log::warn!("update splash: {e:#}");
@@ -183,8 +243,15 @@ pub fn run() {
                     .spawn(async move { installed_windows().into_iter().any(|pid| !before.contains(&pid)) })
                     .await;
                 if done {
-                    // a moment for the new window to draw before this one goes
-                    cx.background_executor().timer(Duration::from_millis(400)).await;
+                    // "Updated" for a moment (with no text to say it, only the moment for the new window to draw)
+                    let said = view
+                        .update(cx, |v, _, cx| {
+                            v.done = true;
+                            cx.notify();
+                            !v.texts.done.is_empty()
+                        })
+                        .unwrap_or(false);
+                    cx.background_executor().timer(if said { SHOW_DONE } else { Duration::from_millis(400) }).await;
                     let _ = cx.update(|cx| cx.quit());
                     break;
                 }
@@ -194,9 +261,9 @@ pub fn run() {
     });
 }
 
-/// Starts a copy of this exe showing the window (the installed exe is about to be replaced).
+/// Starts a copy of this exe showing the window (the installed exe is about to be replaced), updating to the version `to`.
 /// None when it could not be started: the update then shows Velopack's own progress box.
-pub fn launch() -> Option<std::process::Child> {
+pub fn launch(to: &str) -> Option<std::process::Child> {
     let me = std::env::current_exe().ok()?;
     let dir = std::env::temp_dir().join("moon-explorer-update");
     let _ = std::fs::create_dir_all(&dir);
@@ -209,14 +276,43 @@ pub fn launch() -> Option<std::process::Child> {
         .arg(ARG)
         // (whose new window ends the splash: this exe's own place, which is not the installed one for a portable copy)
         .arg(format!("--exe={}", me.display()))
+        // the texts in the user's language (the copy loads no settings)
+        .arg(format!("--status={}", crate::t!("Güncelleniyor…")))
+        .arg(format!("--done={}", crate::t!("Güncellendi")))
+        .arg(format!("--versions={}", versions_line(env!("CARGO_PKG_VERSION"), to)))
         .env("RUSTYFILES_MULTI_INSTANCE", "1")
         .current_dir(std::env::temp_dir())
         .spawn()
         .ok()
 }
 
+/// "0.6.0  »  0.6.1", or the one version known.
+fn versions_line(from: &str, to: &str) -> String {
+    match (from.trim(), to.trim()) {
+        ("", "") => String::new(),
+        (f, "") => f.to_string(),
+        ("", t) => t.to_string(),
+        (f, t) => format!("{f}  \u{bb}  {t}"),
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_texts_come_from_the_command_line() {
+        let args = ["x.exe", "--update-splash", "--exe=C:\\a.exe", "--status=Updating…", "--done=Updated", "--versions=0.6.0  \u{bb}  0.6.1"].map(String::from);
+        let t = super::Texts::from_args(args);
+        assert_eq!((t.status.as_str(), t.done.as_str(), t.versions.as_str()), ("Updating…", "Updated", "0.6.0  \u{bb}  0.6.1"));
+        assert_eq!(super::Texts::from_args(["x.exe".to_string()]), super::Texts::default());
+    }
+
+    #[test]
+    fn the_versions_line() {
+        assert_eq!(super::versions_line("0.6.0", "0.6.1"), "0.6.0  \u{bb}  0.6.1");
+        assert_eq!(super::versions_line("0.6.0", ""), "0.6.0");
+        assert_eq!(super::versions_line("", ""), "");
+    }
+
     #[test]
     fn the_splash_waits_for_the_exe_it_was_started_for() {
         let args = ["x.exe", "--update-splash", r"--exe=D:\Tools\moon-explorer\current\moon-explorer.exe"].map(String::from);

@@ -3131,4 +3131,6 @@ pub const EN: &[(&str, &str)] = &[
     ("Arşivi test et", "Test archive"),
     ("Test ediliyor:", "Testing:"),
     ("{name}: hata yok", "{name}: no errors"),
+    ("Güncelleniyor…", "Updating…"),
+    ("Güncellendi", "Updated"),
 ];

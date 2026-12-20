@@ -18739,5 +18739,17 @@
   "key": "{name}: hata yok",
   "tr": "{name}: hata yok",
   "en": "{name}: no errors"
+ },
+ {
+  "id": "5d153963",
+  "key": "Güncelleniyor…",
+  "tr": "Güncelleniyor…",
+  "en": "Updating…"
+ },
+ {
+  "id": "d84cfd99",
+  "key": "Güncellendi",
+  "tr": "Güncellendi",
+  "en": "Updated"
  }
 ]
