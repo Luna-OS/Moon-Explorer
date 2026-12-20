@@ -41,7 +41,14 @@ fi
 
 ln -s /Applications "$STAGE/Applications"
 rm -f "$OUT"
-hdiutil create -volname "Moon Explorer" -srcfolder "$STAGE" -fs APFS -format ULFO -quiet "$OUT"
+# (hdiutil now and then fails with "Resource busy" on a busy Mac, such as a CI runner: tried again a few times)
+for try in 1 2 3 4; do
+    rm -f "$OUT"
+    if hdiutil create -volname "Moon Explorer" -srcfolder "$STAGE" -fs APFS -format ULFO "$OUT"; then break; fi
+    [ "$try" = 4 ] && { echo "hdiutil create failed" >&2; exit 1; }
+    echo "hdiutil create failed, trying again ($try)" >&2
+    sleep $((try * 5))
+done
 
 if [ -n "$ID" ]; then
     codesign --force --timestamp --sign "$ID" "$OUT"
