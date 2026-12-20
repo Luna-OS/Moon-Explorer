@@ -104,3 +104,29 @@ jobs:
         run: cargo check --locked -p rf-linux --target x86_64-unknown-linux-gnu
       - name: Test rf-linux
         run: cargo test --locked -p rf-linux --target x86_64-unknown-linux-gnu
+
+  mac:
+    # The macOS app (macos/, crates/rf-mac): the Rust core's tests, then the app built as a release would build it, for Apple silicon
+    # and Intel in one, and packed in the disk image (ad-hoc signed: no Developer ID here)
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin, x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: crates/rf-mac -> ../../target/mac
+          save-if: false
+      - name: Test the Rust core
+        run: cargo test --manifest-path crates/rf-mac/Cargo.toml --target-dir target/mac
+      - name: Build the app
+        env:
+          RF_UNIVERSAL: "1"
+        run: macos/build.sh
+      - name: Disk image
+        run: macos/tools/make-dmg.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: moon-explorer-mac
+          path: macos/build/moon-explorer-mac.dmg
