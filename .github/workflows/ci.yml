@@ -106,8 +106,8 @@ jobs:
         run: cargo test --locked -p rf-linux --target x86_64-unknown-linux-gnu
 
   mac:
-    # The macOS app (macos/, crates/rf-mac): the Rust core's tests, then the app built as a release would build it, for Apple silicon
-    # and Intel in one, and packed in the disk image (ad-hoc signed: no Developer ID here)
+    # The macOS app (macos/, crates/rf-mac): the Rust core's tests, then the app built and packed as the release does it, for Apple
+    # silicon and Intel in one (ad-hoc signed: no Developer ID here)
     runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
@@ -120,12 +120,16 @@ jobs:
           save-if: false
       - name: Test the Rust core
         run: cargo test --manifest-path crates/rf-mac/Cargo.toml --target-dir target/mac
-      - name: Build the app
+      - name: Install vpk
+        # (vpk finds .NET only through DOTNET_ROOT on the Mac runner, which leaves it unset)
+        run: |
+          dotnet tool install -g vpk --version 1.2.161
+          echo "DOTNET_ROOT=$(dirname "$(realpath "$(command -v dotnet)")")" >> "$GITHUB_ENV"
+      - name: Build, pack and disk image
+        # the same script the release runs: the app, Velopack's packages (channel osx) and the disk image
         env:
-          RF_UNIVERSAL: "1"
-        run: macos/build.sh
-      - name: Disk image
-        run: macos/tools/make-dmg.sh
+          GITHUB_TOKEN: ${{ github.token }}
+        run: macos/tools/release.sh
       - uses: actions/upload-artifact@v4
         with:
           name: moon-explorer-mac

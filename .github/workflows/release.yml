@@ -87,7 +87,10 @@ jobs:
         with:
           targets: aarch64-apple-darwin, x86_64-apple-darwin
       - name: Install vpk
-        run: dotnet tool install -g vpk --version 1.2.161
+        # (vpk finds .NET only through DOTNET_ROOT on the Mac runner, which leaves it unset)
+        run: |
+          dotnet tool install -g vpk --version 1.2.161
+          echo "DOTNET_ROOT=$(dirname "$(realpath "$(command -v dotnet)")")" >> "$GITHUB_ENV"
       - name: Build and pack
         env:
           GITHUB_TOKEN: ${{ github.token }}
