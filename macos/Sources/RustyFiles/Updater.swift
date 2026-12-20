@@ -69,16 +69,25 @@ enum Updater {
     }
 
     /// Quits, and Velopack puts the new version in place and starts it.
+    /// The update window shows first (UpdateWindow), long enough to be seen before the app quits.
     static func restart() {
-        guard ready != nil else { return }
+        guard let to = ready, !restarting else { return }
+        restarting = true
         AppDelegate.shared.saveSession()
-        if updateApplyAndRestart() {
-            NSApp.terminate(nil)
-        } else {
-            state = .failed(message: String(localized: "The update could not be applied."))
-            changed()
+        UpdateWindow.show(.updating, from: version, to: to)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) {
+            restarting = false
+            if updateApplyAndRestart() {
+                NSApp.terminate(nil)
+            } else {
+                UpdateWindow.closeAll()
+                state = .failed(message: String(localized: "The update could not be applied."))
+                changed()
+            }
         }
     }
+
+    private static var restarting = false
 
     private static func changed() {
         NotificationCenter.default.post(name: .rfUpdateChanged, object: nil)

@@ -1108,5 +1108,11 @@
 "%lld folders could not be read": "%lld Ordner konnten nicht gelesen werden",
 "Status": "Status",
 "Online-only": "Nur online",
-"Available on this device": "Auf diesem Gerät verfügbar"
+"Available on this device": "Auf diesem Gerät verfügbar",
+"Moon Explorer Update": "Moon Explorer Update",
+"What’s new": "Was ist neu",
+"Continue": "Weiter",
+"Updating…": "Wird aktualisiert…",
+"Updated": "Aktualisiert",
+"Moon Explorer opens again by itself in a moment.": "Moon Explorer öffnet sich gleich von selbst wieder."
 }

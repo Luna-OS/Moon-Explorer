@@ -13,6 +13,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         setShowSystemFiles(show: AppSettings.showSystemFiles)
         Updater.start()
+        UpdateWindow.showIfUpdated()
         Support.countStart()
         StateAPI.apply()
         AppIcon.apply()
