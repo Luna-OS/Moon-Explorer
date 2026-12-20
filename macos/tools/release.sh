@@ -33,7 +33,9 @@ mkdir -p "$OUT"
 vpk download github --repoUrl "$REPO" -c osx -o "$OUT" ${GITHUB_TOKEN:+--token "$GITHUB_TOKEN"} || true
 
 # no Developer ID Installer certificate: no .pkg, the .dmg below is the installer
-SIGN=()
+# (without a Developer ID, vpk signs ad-hoc ("-"): it adds its updater to the app after build.sh signed it, and an app left with
+# that broken signature is "damaged" to macOS, which then offers only the bin)
+SIGN=(--signAppIdentity "-" --signEntitlements moon-explorer.entitlements)
 [ -n "$ID" ] && SIGN=(--signAppIdentity "$ID" --signEntitlements moon-explorer.entitlements --notaryProfile moon-explorer)
 vpk pack -u moon-explorer -v "$VERSION" -c osx -o "$OUT" -p build/moon-explorer.app -e RustyFiles \
     --packTitle "Moon Explorer" --packAuthors "Luna-OS" -i build/moon-explorer.app/Contents/Resources/AppIcon.icns \
@@ -43,5 +45,8 @@ vpk pack -u moon-explorer -v "$VERSION" -c osx -o "$OUT" -p build/moon-explorer.
 rm -rf build/vpk-app
 mkdir -p build/vpk-app
 ditto -x -k "$OUT/moon-explorer-osx-Portable.zip" build/vpk-app
-APP="$(find build/vpk-app -maxdepth 1 -name '*.app' | head -1)" tools/make-dmg.sh
+VPK_APP="$(find build/vpk-app -maxdepth 1 -name '*.app' | head -1)"
+# the signature must cover everything in the app (this is what the update packages carry too)
+codesign --verify --deep --strict --verbose=2 "$VPK_APP"
+APP="$VPK_APP" tools/make-dmg.sh
 ls -la "$OUT" build/moon-explorer-mac.dmg

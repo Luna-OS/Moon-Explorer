@@ -39,6 +39,8 @@ else
     echo "no Developer ID certificate: the app stays ad-hoc signed and is not notarized" >&2
 fi
 
+# an app whose signature does not cover all its files opens as "damaged": never pack one
+codesign --verify --deep --strict --verbose=2 "$STAGE/Moon Explorer.app"
 ln -s /Applications "$STAGE/Applications"
 rm -f "$OUT"
 # (hdiutil now and then fails with "Resource busy" on a busy Mac, such as a CI runner: tried again a few times)
