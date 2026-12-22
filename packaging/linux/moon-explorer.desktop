@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Moon Explorer
+Comment=A fast file manager, calmly under the moon
+Exec=/usr/bin/moon-explorer
+Icon=moon-explorer
+Terminal=false
+Categories=GNOME;GTK;Utility;FileManager;
+Keywords=file;manager;explorer;files;
+StartupNotify=true

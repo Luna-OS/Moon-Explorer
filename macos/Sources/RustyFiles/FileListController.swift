@@ -60,7 +60,7 @@ final class FileListController: NSObject, NSTableViewDataSource, NSTableViewDele
     private let tileScroll = SwipeScrollView()
     private(set) var viewMode: ViewMode = AppSettings.defaultView
     /// The Settings page, shown in the card in place of the folder.
-    private var settingsView: SettingsView?
+    private(set) var settingsView: SettingsView?
     /// The Home page, the same way.
     private var homeView: HomeView?
     private var diskView: DiskUsageView?
@@ -69,6 +69,15 @@ final class FileListController: NSObject, NSTableViewDataSource, NSTableViewDele
     /// A page of the app's own (Settings, Home, Disk usage, HyperDownload) fills the card.
     private var pageShown: Bool { [settingsView as NSView?, homeView, diskView, downloadsView].contains { $0.map { !$0.isHidden } ?? false } }
     private let message = NSTextField(wrappingLabelWithString: "")
+    /// A search with nothing found yet: a turning wheel under "Searching…" in the empty list.
+    private let searchSpinner: NSProgressIndicator = {
+        let p = NSProgressIndicator()
+        p.style = .spinning
+        p.controlSize = .regular
+        p.isIndeterminate = true
+        p.isHidden = true
+        return p
+    }()
     private let display = ItemDisplay()
     private var geometry = ListGeometry()
     /// The glass lens under the selected row when exactly one row is selected; it slides from
@@ -251,7 +260,7 @@ final class FileListController: NSObject, NSTableViewDataSource, NSTableViewDele
         message.textColor = .secondaryLabelColor
         message.isHidden = true
 
-        [commandBar, header, scroll, tileScroll, status, message, previewPane, previewHandle, shelfPane].forEach(card.addSubview)
+        [commandBar, header, scroll, tileScroll, status, message, searchSpinner, previewPane, previewHandle, shelfPane].forEach(card.addSubview)
         for col in millerLeft + [millerNext] {
             col.isHidden = true
             col.icon = { [weak self] item, path in self?.display.icon(item, path: path) ?? NSImage() }
@@ -313,7 +322,10 @@ final class FileListController: NSObject, NSTableViewDataSource, NSTableViewDele
             return
         }
         var chain: [(URL, String)] = []
-        var child = url
+        // Rebuilt from the path: a root URL that came from mountedVolumeURLs is `file:///` in a form
+        // whose deletingLastPathComponent() gives "/..", "/../.." and never equals itself, so the
+        // loop below never stopped at "/" and the Columns view listed "/" in two side columns.
+        var child = URL(fileURLWithPath: url.path, isDirectory: true)
         for _ in 0..<2 {
             let parent = child.deletingLastPathComponent()
             guard parent.path != child.path else { break }
@@ -485,6 +497,7 @@ final class FileListController: NSObject, NSTableViewDataSource, NSTableViewDele
             }
         }
         message.frame = NSRect(x: 40, y: top + 40, width: b.width - 80, height: 80)
+        searchSpinner.frame = NSRect(x: message.frame.midX - 16, y: top + 72, width: 32, height: 32)
         layoutPrivacyButton()
         settingsView?.frame = card.bounds
         homeView?.frame = card.bounds
@@ -579,7 +592,12 @@ final class FileListController: NSObject, NSTableViewDataSource, NSTableViewDele
 
     // MARK: view mode
 
-    func setViewMode(_ mode: ViewMode) {
+    func setViewMode(_ mode: ViewMode, byHand: Bool = true) {
+        // A view picked by hand holds this folder while Adaptive is on (#3689).
+        // Picking the view already shown counts too.
+        if byHand, AppSettings.adaptiveLayout, archive == nil, let url, url.isFileURL {
+            AdaptiveManualViews.set(url, mode)
+        }
         guard mode != viewMode else { return }
         let keep = selectedRows
         let wasFocused = isFocused
@@ -844,7 +862,7 @@ final class FileListController: NSObject, NSTableViewDataSource, NSTableViewDele
             rearrange()
         case "viewMode":
             if settingsView?.isHidden ?? true {
-                setViewMode(AppSettings.defaultView)
+                setViewMode(AppSettings.defaultView, byHand: false)
             } else {
                 viewMode = AppSettings.defaultView
             }
@@ -898,6 +916,8 @@ final class FileListController: NSObject, NSTableViewDataSource, NSTableViewDele
         hideSettings()
         loadColumnData(url)
         message.isHidden = true
+        searchSpinner.stopAnimation(nil)
+        searchSpinner.isHidden = true
         if card.subviews.contains(privacyButton) { privacyButton.isHidden = true }
         header.sortKey = sortKey
         header.ascending = ascending
@@ -981,8 +1001,30 @@ final class FileListController: NSObject, NSTableViewDataSource, NSTableViewDele
         status.performance = ""
         message.stringValue = String(localized: "Loading…")
         message.isHidden = false
+        searchSpinner.stopAnimation(nil)
+        searchSpinner.isHidden = true
         card.needsLayout = true
         selectionChanged()
+    }
+
+    /// A search is walking the folders (`on`) or has finished: the status bar's arc turns, and while
+    /// nothing is found yet the empty list says "Searching…" with a wheel (or "Nothing found").
+    func showSearching(_ on: Bool) {
+        status.searching = on
+        let empty = (displayedFolder?.count() ?? 0) == 0
+        if on && empty {
+            message.stringValue = String(localized: "Searching…")
+            message.isHidden = false
+            searchSpinner.isHidden = false
+            searchSpinner.startAnimation(nil)
+        } else {
+            searchSpinner.stopAnimation(nil)
+            searchSpinner.isHidden = true
+            if !on, empty, url?.scheme == "moon-explorer", url?.path == "search" {
+                message.stringValue = String(localized: "Nothing found")
+                message.isHidden = false
+            }
+        }
     }
 
     func show(error text: String, at url: URL, needsAccess: Bool) {
@@ -1000,6 +1042,8 @@ final class FileListController: NSObject, NSTableViewDataSource, NSTableViewDele
         (millerLeft + [millerNext]).forEach { $0.show(nil, showHidden: showHidden) }
         message.stringValue = text
         message.isHidden = false
+        searchSpinner.stopAnimation(nil)
+        searchSpinner.isHidden = true
         selectionChanged()
     }
 
@@ -1009,10 +1053,11 @@ final class FileListController: NSObject, NSTableViewDataSource, NSTableViewDele
 
     private func rearrange() {
         guard let folder else { return }
-        let keep = selectedNames
+        // by item, not name: two search results can share a name (#1975)
+        let keep = folder.itemsAt(rows: selectedRows.map { UInt32($0) })
         arrange(folder)
         reloadItems()
-        let rows = IndexSet(keep.compactMap { folder.rowOf(name: $0).map(Int.init) })
+        let rows = IndexSet(folder.rowsOfItems(items: keep).map(Int.init))
         selectRows(rows, scrollToFirst: true)
         selectionChanged()
     }
@@ -1127,6 +1172,10 @@ final class FileListController: NSObject, NSTableViewDataSource, NSTableViewDele
         commandBar.trashMode = inTrash
         commandBar.new.isEnabled = inTrash ? (folder?.count() ?? 0) > 0 : here
         commandBar.share.isEnabled = any && writable && !inTrash
+        // what is inside an archive is no file on disk yet, and the Trash's items are on their way out
+        let sendable = any && archive == nil && !inTrash
+        commandBar.ferry.isEnabled = sendable
+        commandBar.airdrop.isEnabled = sendable
         commandBar.properties.isEnabled = writable
         commandBar.preview.isEnabled = !pageShown
         commandBar.preview.isOn = previewShown
@@ -1167,6 +1216,26 @@ final class FileListController: NSObject, NSTableViewDataSource, NSTableViewDele
         b.extensions.action = { _ in AppSettings.showExtensions.toggle() }
         b.dualPane.action = { [weak self] _ in self?.onToggleDualPane?() }
         b.shelf.action = { [weak self] _ in self?.shelfShown.toggle() }
+        // the context menu's "Send with Ferry" submenu, under the button, without AirDrop: that
+        // is the button beside it (else this would be the Share button again)
+        b.ferry.action = { [weak self] btn in
+            guard let self, !self.selectedURLs.isEmpty else { return }
+            let item = FerryMenu.make(for: self.selectedURLs, airdrop: false)
+            guard let menu = item.submenu else { return }
+            // a menu pops up on its own only once it is no item's submenu
+            item.submenu = nil
+            btn.pop(menu)
+        }
+        // the system's AirDrop window, which picks the device, as Finder's AirDrop button
+        b.airdrop.action = { [weak self] _ in
+            guard let self else { return }
+            let urls = self.selectedURLs
+            guard !urls.isEmpty, let airdrop = NSSharingService(named: .sendViaAirDrop), airdrop.canPerform(withItems: urls) else {
+                NSSound.beep()
+                return
+            }
+            airdrop.perform(withItems: urls)
+        }
         b.groups.action = { [weak self] _ in self?.toggleAllGroups() }
         b.new.action = { [weak self] btn in
             if self?.commandBar.trashMode == true { return self?.emptyTrash() ?? () }
@@ -1759,6 +1828,9 @@ final class FileListController: NSObject, NSTableViewDataSource, NSTableViewDele
                 }
             } else if archive == nil && rows.count == 1 && DiskImages.isDiskImage(u) {
                 onOpenDiskImage?(u)
+            } else if archive == nil, rows.count == 1, let target = FinderAlias.folder(u) {
+                // a Finder alias of a folder opens that folder here, not in Finder (issue 2344)
+                (AppSettings.foldersInNewTab ? onOpenInNewTab : onOpenFolder)?(target)
             } else {
                 files.append(u)
             }
@@ -1859,7 +1931,7 @@ final class FileListController: NSObject, NSTableViewDataSource, NSTableViewDele
     func sideColumnMenu(_ u: URL, isDir: Bool, isPackage: Bool) -> NSMenu {
         let b = MenuBuilder()
         b.add(String(localized: "Open"), "folder-open") { [weak self] in
-            if isDir && !isPackage { self?.onOpenFolder?(u) } else { NSWorkspace.shared.open(u) }
+            if isDir && !isPackage { self?.onOpenFolder?(u) } else if let target = FinderAlias.folder(u) { self?.onOpenFolder?(target) } else { NSWorkspace.shared.open(u) }
         }
         if isPackage {
             b.add(String(localized: "Show Package Contents"), "folder-open") { [weak self] in self?.onOpenFolder?(u) }
@@ -2002,6 +2074,12 @@ final class FileListController: NSObject, NSTableViewDataSource, NSTableViewDele
         let exts = urls.map { $0.pathExtension.lowercased() }
         let allArchives = !urls.isEmpty && urls.allSatisfy { isArchive(path: $0.path) }
 
+        // a file found by a search: first of all, the way to the folder it is in
+        if let u = urls.first, urls.count == 1, url?.scheme == "moon-explorer", url?.path == "search" {
+            b.add(String(localized: "Show in folder"), "folder-search") { [weak self] in self?.onReveal?(u) }
+            b.separator()
+        }
+
         b.quick([
             ("scissors", String(localized: "Cut (⌘X)"), true, { [weak self] in self?.cutItems() }),
             ("copy", String(localized: "Copy (⌘C)"), true, { [weak self] in self?.copyItems() }),
@@ -2015,6 +2093,10 @@ final class FileListController: NSObject, NSTableViewDataSource, NSTableViewDele
         b.add(String(localized: "Open"), "square-arrow-out-up-right", key: "\r", mods: []) { [weak self] in self?.openSelected() }
         if let u = selectedPackageURL {
             b.add(String(localized: "Show Package Contents"), "folder-open") { [weak self] in self?.onOpenFolder?(u) }
+        }
+        // an alias or a link: its original, selected in its own folder, as Finder's Show Original (issue 3774)
+        if archive == nil, urls.count == 1, let original = FinderAlias.original(urls[0]) {
+            b.add(String(localized: "Show Original"), "folder-search") { [weak self] in self?.onReveal?(original) }
         }
         let singleArchive = archive == nil && items.count == 1 && !items[0].isDir && AppSettings.archivesAsFolders && urls.first.map { isArchive(path: $0.path) } == true
         if singleDir || singleArchive, let u = urls.first {
@@ -2645,6 +2727,16 @@ final class FileListController: NSObject, NSTableViewDataSource, NSTableViewDele
             guard let text = event.characters, let c = text.unicodeScalars.first, text.unicodeScalars.count == 1,
                 c.value >= 0x21, !(0xF700...0xF8FF).contains(c.value) else { return false }
             onTypeToFilter?(text)
+        // Type-ahead ("find as you type", issue 2347): in Tiles, Cards and List a letter selects
+        // the next item whose name starts with what was typed, as the Windows list does
+        // (folder_view.rs on_typeahead). The table (Details, Columns) type-selects by itself, so
+        // this is the grid's share only; "Filters this folder" above keeps the letter first.
+        case _ where viewMode.isGrid && mods.subtracting([.shift, .capsLock]).isEmpty && !pageShown:
+            guard let text = event.characters, let c = text.unicodeScalars.first, text.unicodeScalars.count == 1,
+                c.value >= 0x21, !(0xF700...0xF8FF).contains(c.value) else { return false }
+            guard let folder = displayedFolder, let row = folder.typeaheadRow(typed: text, cursor: selectedRows.first.map(UInt32.init)) else { return true }
+            selectRows([Int(row)], scrollToFirst: true)
+            selectionChanged()
         default: return false
         }
         return true
@@ -2797,7 +2889,9 @@ final class FileListController: NSObject, NSTableViewDataSource, NSTableViewDele
         tile.isSelected = item.isSelected
         tile.detailTip = AppSettings.hoverDetails ? { [weak self] in self?.hoverDetails(row: row) } : nil
         tile.onStripedLine = { [weak self, weak item] in item.map { self?.onStripedLine($0) ?? false } ?? false }
-        if AppSettings.showThumbnails, let thumb = ThumbnailCache.shared.cached(path) {
+        let thumbKey = ThumbnailCache.key(path, size: entry.size, modifiedMs: entry.modifiedMs)
+        item.thumbKey = thumbKey
+        if AppSettings.showThumbnails, let thumb = ThumbnailCache.shared.cached(thumbKey) {
             tile.picture.image = thumb
             tile.isThumbnail = true
         } else {
@@ -2805,8 +2899,8 @@ final class FileListController: NSObject, NSTableViewDataSource, NSTableViewDele
             tile.isThumbnail = false
             if !entry.isDir && AppSettings.showThumbnails && archive == nil {
                 let scale = collectionView.window?.backingScaleFactor ?? 2
-                ThumbnailCache.shared.request(path, scale: scale) { [weak item] image in
-                    guard let item, item.path == path else { return }
+                ThumbnailCache.shared.request(path, key: thumbKey, scale: scale) { [weak item] image in
+                    guard let item, item.thumbKey == thumbKey else { return }
                     item.tile.picture.image = image
                     item.tile.isThumbnail = true
                 }
@@ -3199,9 +3293,18 @@ extension FileListController {
     /// Layout › Adaptive: a folder of mostly pictures and videos shows as tiles (unless it
     /// remembers a layout of its own).
     func adaptLayout(for url: URL) {
-        guard AppSettings.adaptiveLayout, archive == nil, let folder,
-            AppSettings.syncLayout || FolderLayouts.get(url) == nil
-        else { return }
+        guard AppSettings.adaptiveLayout, archive == nil, let folder else { return }
+        // A view picked by hand in this folder holds until Adaptive is turned on
+        // again (#3689), so Back and Forward and the reload after a delete keep it.
+        if url.isFileURL, let manual = AdaptiveManualViews.get(url) {
+            if manual != viewMode {
+                viewMode = manual
+                applyViewModeQuietly()
+                reloadItems()
+            }
+            return
+        }
+        guard AppSettings.syncLayout || FolderLayouts.get(url) == nil else { return }
         let n = min(folder.count(), 300)
         guard n >= 4 else { return }
         let media: Set<String> = ["jpg", "jpeg", "png", "heic", "heif", "gif", "webp", "tif", "tiff", "bmp", "raw", "cr2", "nef", "arw", "dng",

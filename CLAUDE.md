@@ -1,6 +1,6 @@
 # Moon Explorer – instructions for agents
 
-Moon Explorer is a native Rust file manager for Windows, built on
+Moon Explorer is a native Rust file manager for Windows, macOS and Linux, built on
 [rustyfiles](https://github.com/gelenmedya/rustyfiles) (MIT) with the Moon look. See README.md for the
 layout.
 
@@ -24,12 +24,27 @@ not know Turkish, put the English in both places. Do not hand-edit `crates/rf-ap
 - The donation strip (`installer::DONATE_STRIP`) stays off: its messages speak as the upstream author.
 - Nothing may wait on the interface thread: disk, shell and network calls run on a background executor.
 
+## Staying current with rustyfiles
+
+`tools/upstream.json` names the rustyfiles version we stand on. To take a newer one, never copy files over: run
+
+```sh
+git clone https://github.com/gelenmedya/rustyfiles ../rustyfiles     # or fetch its tags
+python3 tools/upstream_sync.py ../rustyfiles                          # the newest stable tag, merged into the working tree
+```
+
+on a clean branch, solve the conflicts it lists (our side matters in `theme.rs`, `Theme.swift`, `update_splash.rs`, `sevenzip.rs`, the
+About page and the archive dialog), then run it again with `--review` and account for every line it lists (a call lost in
+a conflict still compiles), try the Linux app on a virtual screen, and look for what the merge cannot see: greys painted beside the Moon palette, links to
+upstream's own site or community, a beta switch, new release files. Take stable tags only, never a beta.
+
 ## Checks before a pull request
 
 There is no Windows machine in a cloud session, so check what you can:
 
 ```sh
 cargo xwin check --target x86_64-pc-windows-msvc --workspace --all-targets
+cargo check -p rf-app --target x86_64-unknown-linux-gnu       # (its tests only build for Windows)
 cargo test --locked -p rf-core -p rf-archive --target x86_64-unknown-linux-gnu
 python scripts/i18n_check.py
 python scripts/i18n_source.py --check

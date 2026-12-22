@@ -59,13 +59,15 @@ cp "$ICNS" "$APP/Contents/Resources/AppIcon.icns"
 # The Lucide icons the interface draws (the set the Windows app uses, from gpui-kit-assets).
 # That crate belongs to the Windows workspace, not rf-mac, so a Mac that never built the
 # workspace lacks it: cargo fetches it then (issue 760).
-lucide() { ls -d "${CARGO_HOME:-$HOME/.cargo}"/registry/src/*/gpui-kit-assets-0.9.0/assets/icons 2>/dev/null | head -1 || true; }
+# (its version is the one in Cargo.lock)
+ASSETS="gpui-kit-assets-$(awk '/^name = "gpui-kit-assets"$/ { getline; gsub(/.*= "|"/, ""); print; exit }' Cargo.lock)"
+lucide() { ls -d "${CARGO_HOME:-$HOME/.cargo}"/registry/src/*/"$ASSETS"/assets/icons 2>/dev/null | head -1 || true; }
 LUCIDE="$(lucide)"
 if [ -z "$LUCIDE" ]; then
     echo "fetching gpui-kit-assets (the icons) with cargo..."
     cargo fetch --locked --manifest-path Cargo.toml --target "$(rustc -vV | sed -n 's/^host: //p')"
     LUCIDE="$(lucide)"
-    [ -n "$LUCIDE" ] || { echo "gpui-kit-assets-0.9.0 is not in cargo's registry; run: cargo fetch" >&2; exit 1; }
+    [ -n "$LUCIDE" ] || { echo "$ASSETS is not in cargo's registry; run: cargo fetch" >&2; exit 1; }
 fi
 mkdir -p "$APP/Contents/Resources/icons"
 grep -v '^#' macos/icons.txt | while read -r name; do
@@ -77,5 +79,12 @@ cp "$LUCIDE/../../LICENSE-LUCIDE" "$APP/Contents/Resources/icons/"
 python3 macos/tools/l10n.py macos/Sources/RustyFiles macos/Localization "$APP/Contents/Resources"
 # the shared crates' texts (archive errors…) in every language, from the Windows app's translations (issue 1225)
 python3 macos/tools/core_texts.py . macos/Localization > "$APP/Contents/Resources/core-texts.json"
+# 7-Zip, the second archive engine (Moon Zip's): crates/rf-archive/src/sevenzip.rs looks for it in Contents/Helpers. It reads the
+# formats our own engine does not (and writes PPMd, BZip2, Deflate64). Signed before the app around it.
+scripts/fetch-7zip.sh mac target/7zip-mac
+mkdir -p "$APP/Contents/Helpers"
+cp target/7zip-mac/7zz "$APP/Contents/Helpers/7zz"
+cp target/7zip-mac/License.txt "$APP/Contents/Resources/7-Zip-License.txt"
+codesign --force --options runtime --sign - "$APP/Contents/Helpers/7zz" >/dev/null
 codesign --force --sign - "$APP" >/dev/null
 echo "$APP"

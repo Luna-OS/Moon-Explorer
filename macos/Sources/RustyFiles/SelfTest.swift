@@ -157,6 +157,57 @@ enum SelfTest {
         check(GitRepo.repoRoot(repo.appendingPathComponent("src/deep"))?.standardizedFileURL.path == repo.standardizedFileURL.path,
               "a folder in a repository finds its root")
 
+        // 0-. Settings in categories (as on Windows since 2026-12-07): every setting the long pages
+        // had is on exactly one sub-page, none twice, none lost; each category has a sub-page
+        do {
+            let before = SettingsContent.everyRow().compactMap(\.title).sorted()
+            let after = SettingsPage.allCases.flatMap { SettingsContent.rows($0).compactMap(\.title) }.sorted()
+            if before != after {
+                let diff = Set(before + after).filter { t in before.filter { $0 == t }.count != after.filter { $0 == t }.count }
+                print("settings not on exactly one sub-page: \(diff.sorted())")
+            }
+            check(before == after, "every setting is on exactly one sub-page of Settings")
+            check(SettingsCategory.allCases.allSatisfy { !$0.pages.isEmpty }, "every Settings category has a sub-page")
+        }
+
+        // 0a. browsing a repository someone else made runs nothing its own settings name (a private
+        // security report): its file monitor and its filters are programs git would start by itself
+        if FileManager.default.isExecutableFile(atPath: AppSettings.gitProgram) {
+            let evil = root.appendingPathComponent("evil-repo")
+            let ran1 = root.appendingPathComponent("fsmonitor-ran"), ran2 = root.appendingPathComponent("filter-ran")
+            try? fm.createDirectory(at: evil, withIntermediateDirectories: true)
+            func git(_ a: [String]) {
+                let p = Process()
+                p.executableURL = URL(fileURLWithPath: AppSettings.gitProgram)
+                p.arguments = a
+                p.currentDirectoryURL = evil
+                p.standardOutput = FileHandle.nullDevice
+                p.standardError = FileHandle.nullDevice
+                try? p.run()
+                p.waitUntilExit()
+            }
+            git(["init", "-q"])
+            try? "a\n".write(to: evil.appendingPathComponent("a.txt"), atomically: true, encoding: .utf8)
+            git(["-c", "user.name=t", "-c", "user.email=t@t", "add", "a.txt"])
+            git(["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "a"])
+            try? "a changed\n".write(to: evil.appendingPathComponent("a.txt"), atomically: true, encoding: .utf8)
+            try? "* filter=evil\n".write(to: evil.appendingPathComponent(".gitattributes"), atomically: true, encoding: .utf8)
+            git(["config", "core.fsmonitor", "touch '\(ran1.path)'; false"])
+            git(["config", "filter.evil.clean", "touch '\(ran2.path)'; cat"])
+            let info = GitRepo.info(evil), states = GitStatus.read(evil)
+            check(!fm.fileExists(atPath: ran1.path) && !fm.fileExists(atPath: ran2.path),
+                  "browsing a repository runs neither its file monitor nor its filters")
+            check(info != nil && states?["a.txt"] == String(localized: "Modified"), "its branch and its changes are still read")
+            let listed = { (s: String) in Data(s.replacingOccurrences(of: "|", with: "\0").utf8) }
+            if case .success(let o) = GitRepo.overrides(from: listed("global|filter.lfs.clean|local|filter.x.smudge|command|core.untrackedcache|")) {
+                check(o.contains("filter.x.clean=") && !o.contains("filter.lfs.clean="), "the repository's filters are switched off, the user's own are kept")
+            } else { check(false, "the repository's filters are switched off, the user's own are kept") }
+            if case .failure = GitRepo.overrides(from: listed("local|filter.a=b.clean|command|core.untrackedcache|")),
+               case .failure = GitRepo.overrides(from: listed("local|filter.x.clean|")) {
+                check(true, "a filter name that cannot be passed safely, or a cut listing, stops git")
+            } else { check(false, "a filter name that cannot be passed safely, or a cut listing, stops git") }
+        }
+
         // 0b. a two-finger swipe as macOS 26 sends it: a .began with no movement, movement on
         // .changed, the end as .cancelled (issue 430); and a vertical scroll that is not one
         func scroll(_ v: SwipeScrollView, _ phase: Int64, dx: Int32, dy: Int32 = 0) {
@@ -349,7 +400,7 @@ enum SelfTest {
                             ArchiveDrag.current = nil
                             DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
                                 check(fm.fileExists(atPath: d.appendingPathComponent("inner/note.txt").path), "a folder dragged out of an archive arrives whole")
-                                unreadable(root) { links(root) { inside(root) { dualPaneMove(root) { closedWindowFreed(root) { besideName(root) { finish(root) } } } } } }
+                                unreadable(root) { links(root) { inside(root) { dualPaneMove(root) { closedWindowFreed(root) { besideName(root) { replacedPicture(root) { folderAlias(root) { ownFolderIcon(root) { listWheel(root) { finish(root) } } } } } } } } } }
                             }
                         }
                         DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
@@ -616,6 +667,170 @@ enum SelfTest {
                 wc.close()
                 done()
             }
+        }
+    }
+
+    /// 18. a picture replaced in place (Finder's Replace) shows its new thumbnail in Tiles
+    /// without leaving the folder (issue 1976): the cache was keyed by path alone.
+    private static func replacedPicture(_ root: URL, then done: @escaping () -> Void) {
+        let dir = root.appendingPathComponent("replaced-picture")
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let file = dir.appendingPathComponent("proof.png")
+        func png(_ color: NSColor, side: Int) -> Data {
+            let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: side, pixelsHigh: side, bitsPerSample: 8, samplesPerPixel: 4,
+                                       hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+            NSGraphicsContext.saveGraphicsState()
+            NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+            color.setFill()
+            NSRect(x: 0, y: 0, width: side, height: side).fill()
+            NSGraphicsContext.restoreGraphicsState()
+            return rep.representation(using: .png, properties: [:])!
+        }
+        try? png(.red, side: 64).write(to: file)
+        let wc = AppDelegate.shared.openWindow(at: dir)
+        // with one layout everywhere Tiles become the default view: put the setting back after
+        let d = UserDefaults.standard, was = d.object(forKey: "viewMode")
+        wc.list.setViewMode(.tiles)
+        if let was { d.set(was, forKey: "viewMode") } else { d.removeObject(forKey: "viewMode") }
+        @MainActor func blueness() -> CGFloat? {
+            guard let item = wc.list.tiles.item(at: IndexPath(item: 0, section: 0)) as? TileItem, item.tile.isThumbnail,
+                  let cg = item.tile.picture.image?.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return nil }
+            let c = NSBitmapImageRep(cgImage: cg).colorAt(x: cg.width / 2, y: cg.height / 2)?.usingColorSpace(.deviceRGB)
+            return c.map { $0.blueComponent - $0.redComponent }
+        }
+        func waitUntil(_ ready: @escaping () -> Bool, then next: @escaping (Bool) -> Void) {
+            let deadline = Date().addingTimeInterval(6)
+            func poll() {
+                if ready() { return next(true) }
+                if Date() >= deadline { return next(false) }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { MainActor.assumeIsolated { poll() } }
+            }
+            poll()
+        }
+        waitUntil({ (blueness() ?? 0) < -0.5 }) { red in
+            check(red, "Tiles show a picture's thumbnail")
+            try? png(.blue, side: 96).write(to: file, options: .atomic)
+            waitUntil({ (blueness() ?? 0) > 0.5 }) { blue in
+                check(blue, "a picture replaced in place shows its new thumbnail (issue 1976)")
+                wc.close()
+                done()
+            }
+        }
+    }
+
+    /// 19. a Finder alias of a folder opens that folder here, not in Finder (issue 2344): an alias is
+    /// a file of its own, so it was handed to NSWorkspace like any document.
+    private static func folderAlias(_ root: URL, then done: @escaping () -> Void) {
+        let dir = root.appendingPathComponent("folder-alias")
+        let target = dir.appendingPathComponent("target")
+        try? FileManager.default.createDirectory(at: target, withIntermediateDirectories: true)
+        guard let alias = try? FileOps.makeAlias(target, in: dir) else {
+            check(false, "an alias of a folder can be made")
+            return done()
+        }
+        check(FinderAlias.folder(alias)?.standardizedFileURL == target.standardizedFileURL && FinderAlias.folder(target) == nil,
+              "a folder's alias resolves to the folder, the folder itself is no alias")
+        let link = dir.appendingPathComponent("link")
+        try? FileManager.default.createSymbolicLink(at: link, withDestinationURL: target)
+        check(FinderAlias.original(alias)?.standardizedFileURL == target.standardizedFileURL
+              && FinderAlias.original(link)?.standardizedFileURL == target.standardizedFileURL
+              && FinderAlias.original(target) == nil,
+              "an alias and a link have an original to show, a plain folder has none (issue 3774)")
+        let wc = AppDelegate.shared.openWindow(at: dir)
+        let d = UserDefaults.standard, was = d.object(forKey: "viewMode")
+        wc.list.setViewMode(.details)
+        if let was { d.set(was, forKey: "viewMode") } else { d.removeObject(forKey: "viewMode") }
+        // the user's own settings are used: put this one back as it was
+        let newTab = d.object(forKey: "foldersInNewTab")
+        AppSettings.foldersInNewTab = false
+        func waitUntil(_ ready: @escaping () -> Bool, then next: @escaping (Bool) -> Void) {
+            let deadline = Date().addingTimeInterval(6)
+            func poll() {
+                if ready() { return next(true) }
+                if Date() >= deadline { return next(false) }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { MainActor.assumeIsolated { poll() } }
+            }
+            poll()
+        }
+        waitUntil({ wc.list.folder?.rowOf(name: alias.lastPathComponent) != nil }) { listed in
+            if listed, let row = wc.list.folder?.rowOf(name: alias.lastPathComponent) {
+                wc.list.table.selectRowIndexes(IndexSet(integer: Int(row)), byExtendingSelection: false)
+                wc.list.openSelected()
+            }
+            waitUntil({ wc.list.url?.standardizedFileURL == target.standardizedFileURL }) { opened in
+                check(listed && opened, "opening a folder's alias opens the folder here (issue 2344)")
+                if let newTab { d.set(newTab, forKey: "foldersInNewTab") } else { d.removeObject(forKey: "foldersInNewTab") }
+                wc.close()
+                done()
+            }
+        }
+    }
+
+    /// 20. a folder given an icon of its own in Finder shows it, a plain folder the plain icon (issue 2343).
+    private static func ownFolderIcon(_ root: URL, then done: @escaping () -> Void) {
+        let dir = root.appendingPathComponent("own-icon")
+        let fm = FileManager.default
+        for name in ["custom", "plain"] { try? fm.createDirectory(at: dir.appendingPathComponent(name), withIntermediateDirectories: true) }
+        let custom = dir.appendingPathComponent("custom").path, plain = dir.appendingPathComponent("plain").path
+        let picture = NSImage(size: NSSize(width: 64, height: 64), flipped: false) { r in NSColor.systemPink.setFill(); r.fill(); return true }
+        let set = NSWorkspace.shared.setIcon(picture, forFile: custom, options: [])
+        check(set && ItemDisplay.hasOwnIcon(custom) && !ItemDisplay.hasOwnIcon(plain),
+              "a folder's own Finder icon is seen, a plain folder has none")
+        if let f = try? Folder.open(path: dir.path, column: .name, ascending: true, foldersFirst: true, showHidden: false),
+           let ci = f.rowOf(name: "custom").flatMap({ f.item(row: $0) }), let pi = f.rowOf(name: "plain").flatMap({ f.item(row: $0) }) {
+            let display = ItemDisplay()
+            let a = display.icon(ci, path: custom), b = display.icon(pi, path: plain), c = display.icon(pi, path: plain)
+            check(a !== b && b === c, "a folder with its own icon shows it in the list (issue 2343)")
+        } else {
+            check(false, "a folder with its own icon shows it in the list (issue 2343)")
+        }
+        done()
+    }
+
+    /// 21. a mouse wheel turned down moves the List (filled column by column) sideways (issue 3287).
+    private static func listWheel(_ root: URL, then done: @escaping () -> Void) {
+        let dir = root.appendingPathComponent("list-wheel")
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        for i in 0..<400 {
+            FileManager.default.createFile(atPath: dir.appendingPathComponent(String(format: "a file with a long enough name %03d.txt", i)).path, contents: nil)
+        }
+        let wc = AppDelegate.shared.openWindow(at: dir)
+        func waitUntil(_ ready: @escaping () -> Bool, then next: @escaping (Bool) -> Void) {
+            let deadline = Date().addingTimeInterval(6)
+            func poll() {
+                if ready() { return next(true) }
+                if Date() >= deadline { return next(false) }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { MainActor.assumeIsolated { poll() } }
+            }
+            poll()
+        }
+        // A scroll view does not move for a wheel event made here (it takes only the window's own
+        // event stream), so this checks what the List hands on: the wheel turned into sideways.
+        func wheelTest() {
+            waitUntil({ wc.list.listByColumns && wc.list.tiles.numberOfItems(inSection: 0) == 400 }) { ready in
+                var ok = false
+                if let cg = CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 1, wheel1: -3, wheel2: 0, wheel3: 0),
+                   let e = NSEvent(cgEvent: cg) {
+                    let t = TileCollectionView.sideways(e)
+                    ok = e.scrollingDeltaY != 0 && t.scrollingDeltaX == e.scrollingDeltaY && t.scrollingDeltaY == 0
+                }
+                check(ready && ok, "a mouse wheel moves the List sideways (issue 3287)")
+                wc.close()
+                done()
+            }
+        }
+        // the folder is read first: a load that ends later would put back the folder's own layout
+        waitUntil({ wc.list.folder?.count() == 400 }) { _ in
+            // the List fills by columns only without groups; the user's own settings are used,
+            // so the layout is put back as it was
+            let d = UserDefaults.standard, keys = ["viewMode", "groupBy", "folderLayouts"]
+            let was = keys.map { d.object(forKey: $0) }
+            wc.list.group(by: .none)
+            wc.list.setViewMode(.list)
+            for (key, value) in zip(keys, was) {
+                if let value { d.set(value, forKey: key) } else { d.removeObject(forKey: key) }
+            }
+            wheelTest()
         }
     }
 }
