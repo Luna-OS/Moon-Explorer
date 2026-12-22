@@ -158,10 +158,12 @@ jobs:
       - name: Install and start
         run: |
           sudo apt-get install -y ./target/linux-deb/moon_explorer_*.deb
-          export RUSTYFILES_CONFIG_DIR="$(mktemp -d)"
+          # (a home of its own, not RUSTYFILES_CONFIG_DIR: a test copy does not look for updates, and that look, 30 seconds after the
+          # start, is where 0.7.0 ended by itself)
+          export HOME="$(mktemp -d)"
           xvfb-run -a -s "-screen 0 1280x800x24" bash -c '
             moon-explorer "$HOME" > app.log 2>&1 & app=$!
-            sleep 12
+            sleep 50
             import -window root moon-explorer-linux.png || true
             kill -0 $app || { cat app.log; echo "the program ended by itself"; exit 1; }
             kill $app'

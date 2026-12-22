@@ -21,7 +21,9 @@ path = "src/bin/directlook.rs"
 # (ureq reads only the environment by default; discussion #3759). Without it a system proxy was ignored and the update check never
 # reached GitHub. This reaches Velopack's downloads too (one ureq in the tree).
 # (3.5 only: ureq 3.6 makes rustls use aws-lc-rs, a C library built with cmake, which the ARM64 build cannot assume)
-ureq = { version = "~3.5", features = ["socks-proxy", "win-system-proxy"] }
+# (platform-verifier: `addons::agent_with` trusts the system's certificates. On Windows Velopack brings the feature along; on Linux nothing
+# did, and the first download, an update check or the Add-ons page, ended the program)
+ureq = { version = "~3.5", features = ["socks-proxy", "win-system-proxy", "platform-verifier"] }
 sha2.workspace = true
 rf-core.workspace = true
 # the Open/Save dialog request types (the DLL itself is a separate build output)
