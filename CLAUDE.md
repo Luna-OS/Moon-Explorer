@@ -44,7 +44,7 @@ There is no Windows machine in a cloud session, so check what you can:
 
 ```sh
 cargo xwin check --target x86_64-pc-windows-msvc --workspace --all-targets
-cargo check -p rf-app --all-targets --target x86_64-unknown-linux-gnu
+cargo check -p rf-app --target x86_64-unknown-linux-gnu       # (its tests only build for Windows)
 cargo test --locked -p rf-core -p rf-archive --target x86_64-unknown-linux-gnu
 python scripts/i18n_check.py
 python scripts/i18n_source.py --check
