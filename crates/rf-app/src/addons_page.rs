@@ -1204,7 +1204,7 @@ pub(crate) fn pill(p: &Palette, icon: Option<L>, text: impl Into<SharedString>, 
 /// The maker's badge: "moon-explorer" (accent) or "Community · author" (neutral).
 pub(crate) fn maker_badge(p: &Palette, maker: addons::Maker, author: Option<&str>) -> AnyElement {
     match maker {
-        addons::Maker::Rustyfiles => pill(p, Some(L::BadgeCheck), "moon-explorer", true),
+        addons::Maker::Rustyfiles => pill(p, Some(L::BadgeCheck), "rustyfiles", true),
         addons::Maker::Community => {
             let who = author.map(str::trim).filter(|a| !a.is_empty());
             let text = match who {

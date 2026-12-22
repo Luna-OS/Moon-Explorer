@@ -436,8 +436,8 @@ mod tests {
 
     #[test]
     fn build_search_expr_scopes_parent_words_to_path_and_last_word_to_name() {
-        assert_eq!(build_search_expr("ai Moon Explorer", false), ("path:ai Moon Explorer".into(), MATCHDIACRITICS));
-        assert_eq!(build_search_expr("ai Moon Explorer", true), ("folder: path:ai Moon Explorer".into(), MATCHDIACRITICS));
+        assert_eq!(build_search_expr("ai moonexplorer", false), ("path:ai moonexplorer".into(), MATCHDIACRITICS));
+        assert_eq!(build_search_expr("ai moonexplorer", true), ("folder: path:ai moonexplorer".into(), MATCHDIACRITICS));
         assert_eq!(build_search_expr("moon-explorer", false), ("moon-explorer".into(), MATCHDIACRITICS));
         assert_eq!(build_search_expr(r"ai\moon-explorer", false), (r"ai\moon-explorer".into(), MATCHDIACRITICS | MATCHPATH));
     }

@@ -721,13 +721,13 @@ mod tests {
     #[test]
     fn multi_word_query_matches_across_parent_path_and_name() {
         let indexed = vec![
-            file(r"C:\AI\moon-explorer\crates\rf-app\src\picker.rs"),
+            file(r"C:\AI\moonexplorer\crates\rf-app\src\picker.rs"),
             file(r"C:\Other\picker.rs"),
-            dir(r"C:\AI\moon-explorer\outputs", Origin::Indexed),
+            dir(r"C:\AI\moonexplorer\outputs", Origin::Indexed),
         ];
-        let (_, rows) = merge_rows(JumpMode::PickerOpen, None, "rusty picker", &[], &indexed);
+        let (_, rows) = merge_rows(JumpMode::PickerOpen, None, "moon picker", &[], &indexed);
         assert_eq!(rows.len(), 1);
-        assert_eq!(rows[0].path, PathBuf::from(r"C:\AI\moon-explorer\crates\rf-app\src\picker.rs"));
+        assert_eq!(rows[0].path, PathBuf::from(r"C:\AI\moonexplorer\crates\rf-app\src\picker.rs"));
     }
 
     #[test]
@@ -749,7 +749,7 @@ mod tests {
     fn index_token_picks_longest_word_and_prefers_leaf_on_tie() {
         assert_eq!(index_search_token("ai picker").as_deref(), Some("picker"));
         assert_eq!(index_search_token("work docs").as_deref(), Some("docs"));
-        assert_eq!(index_search_token("  Moon Explorer  ").as_deref(), Some("moon-explorer"));
+        assert_eq!(index_search_token("  moonexplorer  ").as_deref(), Some("moonexplorer"));
         assert_eq!(index_search_token("   "), None);
     }
 

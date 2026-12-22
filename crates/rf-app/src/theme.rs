@@ -255,7 +255,15 @@ impl Palette {
     }
 
     pub fn dialog_colored_button(&self, background: Hsla, pressed: bool) -> Hsla {
-        let tint = Hsla { h: 0., s: 0., l: if self.accent_text.l > 0.5 { 0. } else { 1. }, a: if pressed { 0.42 } else { 0.28 } };
+        // The Moon lavender of the night theme is nearly white: more white over it does not show, so it takes a little night instead
+        // (its dark text stays far above the contrast it needs).
+        let pale = background.l > 0.85 && self.accent_text.l <= 0.5;
+        let (l, a) = match (pale, pressed) {
+            (true, false) => (0., 0.10),
+            (true, true) => (0., 0.18),
+            (false, _) => (if self.accent_text.l > 0.5 { 0. } else { 1. }, if pressed { 0.42 } else { 0.28 }),
+        };
+        let tint = Hsla { h: 0., s: 0., l, a };
         let base: Rgba = background.into();
         base.blend(tint.into()).into()
     }
@@ -716,7 +724,8 @@ mod tests {
                 assert!(difference(hover, pressed) >= 0.03, "{hover:?} -> {pressed:?}");
                 assert!(difference(hover, hover_border) >= 0.10, "{hover:?} -> {hover_border:?}");
                 assert!(difference(hover_border, keyboard_border) >= 0.10, "{hover_border:?} vs {keyboard_border:?}");
-                assert!(contrast(hover, text) >= contrast(base, text) - 0.01);
+                // no less readable than at rest, or far above what text needs (WCAG AAA: 7)
+                assert!(contrast(hover, text) >= (contrast(base, text) - 0.01).min(7.0), "{:?}", contrast(hover, text));
             }
         }
     }

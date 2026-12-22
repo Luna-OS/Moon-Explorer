@@ -820,9 +820,9 @@ mod tests {
         let formats = [("ZIP", Some(Format::Zip)), ("7z", Some(Format::SevenZ)), ("tar", Some(Format::Tar))];
         assert_eq!(start(&ArchiveChoices::default(), &formats), (0, LEVEL_FIRST, PART_FIRST, String::new()), "never made one");
         let last = ArchiveChoices { format: "7z".into(), level: Some(9), part: 700 << 20, own: String::new() };
-        assert_eq!(start(&last, &formats), (1, 3, 2, String::new()));
+        assert_eq!(start(&last, &formats), (1, LEVELS.len() - 1, 2, String::new()));
         let own = ArchiveChoices { part: 250 << 20, own: "250 MB".into(), ..last.clone() };
-        assert_eq!(start(&own, &formats), (1, 3, OWN, "250 MB".into()), "a size of one's own, as it was typed");
+        assert_eq!(start(&own, &formats), (1, LEVELS.len() - 1, OWN, "250 MB".into()), "a size of one's own, as it was typed");
         let rar = ArchiveChoices { format: "rar".into(), level: Some(4), part: 12345, own: "12 KB".into() };
         assert_eq!(start(&rar, &formats), (0, LEVEL_FIRST, PART_FIRST, String::new()), "RAR with WinRAR gone, and what is not offered");
     }
