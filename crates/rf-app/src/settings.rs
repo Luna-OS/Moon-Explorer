@@ -3489,6 +3489,11 @@ pub fn apply_component_theme(cx: &mut App) {
     match cx.global::<Settings>().theme {
         ThemePref::Light => Theme::change(ThemeMode::Light, None, cx),
         ThemePref::Dark | ThemePref::Black => Theme::change(ThemeMode::Dark, None, cx),
+        // Linux: as our palette takes it (`Palette::for_window`). Without a settings portal GPUI says light, and what is typed into a
+        // box was dark on the dark theme
+        #[cfg(target_os = "linux")]
+        ThemePref::System => Theme::change(if rf_win::accent::apps_use_dark() { ThemeMode::Dark } else { ThemeMode::Light }, None, cx),
+        #[cfg(not(target_os = "linux"))]
         ThemePref::System => Theme::sync_system_appearance(None, cx),
     }
     // The component root paints the theme background under every window; keep it clear so
