@@ -34,7 +34,8 @@ python3 tools/upstream_sync.py ../rustyfiles                          # the newe
 ```
 
 on a clean branch, solve the conflicts it lists (our side matters in `theme.rs`, `Theme.swift`, `update_splash.rs`, `sevenzip.rs`, the
-About page and the archive dialog), then look for what the merge cannot see: greys painted beside the Moon palette, links to
+About page and the archive dialog), then run it again with `--review` and account for every line it lists (a call lost in
+a conflict still compiles), try the Linux app on a virtual screen, and look for what the merge cannot see: greys painted beside the Moon palette, links to
 upstream's own site or community, a beta switch, new release files. Take stable tags only, never a beta.
 
 ## Checks before a pull request

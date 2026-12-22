@@ -9,6 +9,10 @@ merged into our tree, with git's ordinary three-way merge. What both sides chang
     python3 tools/upstream_sync.py ../rustyfiles v1.3.2      # merges into the working tree, nothing is committed
     git status                                               # solve the conflicts, then check (CLAUDE.md) and commit
 
+    python3 tools/upstream_sync.py ../rustyfiles --review    # after the merge: every line of code upstream has and we do not
+
+Read that list: each line must be missing on purpose (a colour, the name, a link of theirs). One that is not was lost in a conflict.
+
 Without a version, the newest stable tag (no beta) is taken. tools/upstream.json is set to the new commit.
 
 How a name is written after the renaming depends on where it stands:
@@ -259,12 +263,33 @@ def newest_stable(upstream):
     return next(t for t in tags if re.fullmatch(r"v\d+\.\d+\.\d+", t))
 
 
+def review(upstream, commit):
+    work = tempfile.mkdtemp(prefix="upstream-sync-")
+    try:
+        tree = renamed_tree(upstream, commit, work)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+    diff = git("diff", "-U0", tree, "--", "crates/*.rs", "macos/*.swift", ":!crates/*/examples/*", ":!crates/rf-app/src/i18n_en.rs")
+    file = None
+    for line in diff.split("\n"):
+        if line.startswith("+++ "):
+            file = line[6:]
+        elif line.startswith("-") and not line.startswith("---") and line[1:].strip() and not line[1:].lstrip().startswith("//"):
+            if file:
+                print(f"\n{file}")
+                file = None
+            print(f"  {line[1:]}"[:200])
+
+
 def main():
     if len(sys.argv) < 2:
         sys.exit(__doc__)
     upstream = os.path.abspath(sys.argv[1])
     with open(STATE, encoding="utf-8") as f:
         state = json.load(f)
+    if "--review" in sys.argv:
+        review(upstream, state["commit"])
+        return
     ref = sys.argv[2] if len(sys.argv) > 2 else newest_stable(upstream)
     new = git("rev-parse", ref + "^{commit}", cwd=upstream)
     if new == state["commit"]:
