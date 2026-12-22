@@ -134,3 +134,41 @@ jobs:
         with:
           name: moon-explorer-mac
           path: macos/build/moon-explorer-mac.dmg
+
+  linux-app:
+    # The Linux app (rf-app over rf-linux): built as a release builds it and packed as a .deb and an AppImage, then started for a
+    # moment on a virtual screen, which catches a program that builds but does not open.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential pkg-config libxcb1-dev libxkbcommon-dev libxkbcommon-x11-dev \
+            libfreetype-dev libfontconfig1-dev xvfb mesa-vulkan-drivers libvulkan1 fonts-dejavu-core imagemagick x11-apps
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: linux-app
+          save-if: false
+      - name: Packages
+        run: |
+          packaging/linux/build-deb.sh
+          packaging/linux/build-appimage.sh
+      - name: Install and start
+        run: |
+          sudo apt-get install -y ./target/linux-deb/moon_explorer_*.deb
+          export RUSTYFILES_CONFIG_DIR="$(mktemp -d)"
+          xvfb-run -a -s "-screen 0 1280x800x24" bash -c '
+            moon-explorer "$HOME" > app.log 2>&1 & app=$!
+            sleep 12
+            import -window root moon-explorer-linux.png || true
+            kill -0 $app || { cat app.log; echo "the program ended by itself"; exit 1; }
+            kill $app'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: moon-explorer-linux
+          path: |
+            target/linux-deb/*.deb
+            target/linux-appimage/*.AppImage
+            moon-explorer-linux.png

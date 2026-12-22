@@ -185,7 +185,7 @@ pub fn run() {
             ..Default::default()
         };
         let texts = Texts::from_args(std::env::args());
-        let view = match cx.open_window(options, |_, cx| cx.new(|_| Splash { texts, done: false, frame: None, old: Vec::new() })) {
+        let view = match cx.open_window_sync(options, |_, cx| cx.new(|_| Splash { texts, done: false, frame: None, old: Vec::new() })) {
             Ok(w) => w,
             Err(e) => {
                 log::warn!("update splash: {e:#}");

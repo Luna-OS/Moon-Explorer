@@ -71,7 +71,8 @@ impl Method {
 }
 
 /// 7-Zip's program: `MOON_EXPLORER_7Z` when set (tests, a 7-Zip of the user's own), else `7zip\7z.exe` next to this program (the
-/// installed and portable copies; `target\<profile>\7zip` in a build). Elsewhere than Windows, `7zz` on the PATH (the tests on Linux).
+/// installed and portable copies; `target\<profile>\7zip` in a build), `Contents/Helpers/7zz` in the Mac app and
+/// `/usr/lib/moon-explorer/7zz` beside the Linux packages' `/usr/bin`. Elsewhere than Windows also `7zz` on the PATH.
 pub fn exe() -> Option<PathBuf> {
     if let Some(p) = std::env::var_os("MOON_EXPLORER_7Z").map(PathBuf::from).filter(|p| p.is_file()) {
         return Some(p);
@@ -81,9 +82,11 @@ pub fn exe() -> Option<PathBuf> {
     let name = if cfg!(windows) { "7z.exe" } else { "7zz" };
     // (a test binary lives in target\<profile>\deps, the program in target\<profile>)
     for d in [Some(dir), dir.parent()].into_iter().flatten() {
-        let p = d.join("7zip").join(name);
-        if p.is_file() {
-            return Some(p);
+        for folder in if cfg!(windows) { &["7zip"][..] } else { &["7zip", "Helpers", "lib/moon-explorer"][..] } {
+            let p = d.join(folder).join(name);
+            if p.is_file() {
+                return Some(p);
+            }
         }
     }
     if cfg!(windows) {

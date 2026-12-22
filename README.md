@@ -5,14 +5,15 @@
 <h1 align="center">Moon Explorer</h1>
 
 <p align="center">
-  <b>A fast file manager for Windows and macOS, calmly under the moon.</b><br>
+  <b>A fast file manager for Windows, macOS and Linux, calmly under the moon.</b><br>
   Native Rust, drawn on the GPU: tabs, dual panes, archives that open like folders, a preview on <kbd>Space</kbd>,
   and the Moon night-sky look.
 </p>
 
 <p align="center">
   <a href="https://github.com/Luna-OS/Moon-Explorer/releases/latest/download/moon-explorer-win-Setup.exe"><b>Download for Windows</b></a> ·
-  <a href="https://github.com/Luna-OS/Moon-Explorer/releases/latest/download/moon-explorer-mac.dmg"><b>Download for macOS (beta)</b></a>
+  <a href="https://github.com/Luna-OS/Moon-Explorer/releases/latest/download/moon-explorer-mac.dmg"><b>Download for macOS</b></a> ·
+  <a href="https://github.com/Luna-OS/Moon-Explorer/releases/latest/download/moon-explorer-linux-x86_64.AppImage"><b>Download for Linux</b></a>
 </p>
 
 ## Based on rustyfiles
@@ -26,9 +27,9 @@ engine, the features and the speed are rustyfiles'. Moon Explorer adds the Moon 
 - the Moon Explorer name, icon, wordmark and update splash;
 - updates from this repository's releases.
 
-The code was imported at upstream commit
-[`d828539`](https://github.com/gelenmedya/rustyfiles/commit/d8285397113e578b341c5aeb1e906e12cf350cbd) (2026-12-12). Issue numbers
-in code comments ("issue 93") refer to the rustyfiles tracker.
+Moon Explorer now stands on the version named in [`tools/upstream.json`](tools/upstream.json). A newer rustyfiles is brought in
+with `python3 tools/upstream_sync.py <clone of rustyfiles>`, which renames it and merges it with our changes. Issue numbers in code
+comments ("issue 93") refer to the rustyfiles tracker.
 
 Up to 0.3.4, Moon Explorer was an Electron app. That version is in the history and in the
 [0.3.4 release](https://github.com/Luna-OS/Moon-Explorer/releases/tag/v0.3.4).
@@ -52,7 +53,7 @@ Moon Explorer can open folders for Windows: Win+E, folders on the desktop and ot
 this on at its first start, unless another file manager already opens folders (then Home › Quick setup offers it). The switch is in
 Settings, and turning it off or uninstalling gives Windows its own handling back.
 
-## macOS (beta)
+## macOS
 
 The Mac app is rustyfiles' AppKit app over the same Rust core, in the Moon look: tabs, dual pane, every view, Quick Look on
 <kbd>Space</kbd>, archives as folders, bulk rename, disk usage, the Shelf, colour tags, Git status, Connect to Server and Ferry.
@@ -61,6 +62,12 @@ from this repository's releases.
 
 [moon-explorer-mac.dmg](https://github.com/Luna-OS/Moon-Explorer/releases/latest/download/moon-explorer-mac.dmg) is not signed
 with an Apple Developer ID: the first time, open System Settings › Privacy & Security and click **Open Anyway**.
+
+## Linux
+
+The app itself, over `crates/rf-linux` instead of the Windows layer. Three packages, for x86_64 and aarch64: an AppImage for any
+distribution (make it executable and start it; it updates itself), a `.deb` for Debian and Ubuntu, and an `.rpm` for Fedora and
+openSUSE. It needs glibc 2.30 and a Vulkan driver. The Dock, the desktop and the default file manager switches belong to Windows.
 
 ## Privacy
 
@@ -87,7 +94,10 @@ cargo xwin check --target x86_64-pc-windows-msvc --workspace --all-targets
 ```
 
 The Mac app builds on a Mac with Xcode 26 and Rust: `macos/build.sh` makes `macos/build/moon-explorer.app`,
-`macos/tools/make-dmg.sh` the disk image. `crates/rf-mac` is a workspace of its own, outside the Windows one.
+`macos/tools/make-dmg.sh` the disk image.
+
+On Linux: `cargo run -p rf-app --bin moon-explorer`, and `packaging/linux/build-deb.sh`, `build-rpm.sh` and `build-appimage.sh` for the
+packages. `crates/rf-mac` is a workspace of its own, outside the Windows one.
 
 ## Layout
 
@@ -104,8 +114,9 @@ The Mac app builds on a Mac with Xcode 26 and Rust: `macos/build.sh` makes `maco
 ## Releases
 
 Raise `version` under `[workspace.package]` in `Cargo.toml`, add `docs/releases/v<version>.md`, merge, then run
-Actions › Release › Run workflow on `main`. It builds x64, ARM64 and the Mac app, packs them with Velopack (Setup.exe, portable zip, update
-packages) and publishes the release with the tag `v<version>`.
+Actions › Release › Run workflow on `main`. It builds x64, ARM64, the Mac app
+and the Linux packages, packs them (Windows and the Mac with Velopack: Setup.exe, portable zip, update packages) and publishes the
+release with the tag `v<version>`.
 
 ## License
 

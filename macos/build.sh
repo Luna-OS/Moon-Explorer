@@ -77,5 +77,12 @@ cp "$LUCIDE/../../LICENSE-LUCIDE" "$APP/Contents/Resources/icons/"
 python3 macos/tools/l10n.py macos/Sources/RustyFiles macos/Localization "$APP/Contents/Resources"
 # the shared crates' texts (archive errors…) in every language, from the Windows app's translations (issue 1225)
 python3 macos/tools/core_texts.py . macos/Localization > "$APP/Contents/Resources/core-texts.json"
+# 7-Zip, the second archive engine (Moon Zip's): crates/rf-archive/src/sevenzip.rs looks for it in Contents/Helpers. It reads the
+# formats our own engine does not (and writes PPMd, BZip2, Deflate64). Signed before the app around it.
+scripts/fetch-7zip.sh mac target/7zip-mac
+mkdir -p "$APP/Contents/Helpers"
+cp target/7zip-mac/7zz "$APP/Contents/Helpers/7zz"
+cp target/7zip-mac/License.txt "$APP/Contents/Resources/7-Zip-License.txt"
+codesign --force --options runtime --sign - "$APP/Contents/Helpers/7zz" >/dev/null
 codesign --force --sign - "$APP" >/dev/null
 echo "$APP"

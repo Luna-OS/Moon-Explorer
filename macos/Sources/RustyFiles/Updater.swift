@@ -10,12 +10,6 @@ extension AppSettings {
         get { UserDefaults.standard.object(forKey: "autoUpdate") as? Bool ?? true }
         set { UserDefaults.standard.set(newValue, forKey: "autoUpdate"); NotificationCenter.default.post(name: .rfUpdateChanged, object: nil) }
     }
-
-    /// Settings › About › Beta versions (GitHub pre-releases) too. Off by default.
-    static var betaUpdates: Bool {
-        get { UserDefaults.standard.bool(forKey: "betaUpdates") }
-        set { UserDefaults.standard.set(newValue, forKey: "betaUpdates"); NotificationCenter.default.post(name: .rfUpdateChanged, object: nil) }
-    }
 }
 
 /// Updates (rf-app's installer.rs, through rf-mac's Velopack): a look soon after start, then
@@ -56,9 +50,8 @@ enum Updater {
         guard !checking else { return }
         checking = true
         changed()
-        let betas = AppSettings.betaUpdates
         Task.detached(priority: .utility) {
-            let found = updateCheck(betas: betas)
+            let found = updateCheck(betas: false)
             await MainActor.run {
                 state = found
                 checking = false
