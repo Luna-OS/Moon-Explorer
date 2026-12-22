@@ -50,6 +50,8 @@ URLS = [
     ("github.com/gelenmedya/rustyfiles", "github.com/Luna-OS/Moon-Explorer"),
     ("gelenmedya/rustyfiles", "Luna-OS/Moon-Explorer"),
     ("https://rustyfiles.com", "https://github.com/Luna-OS/Moon-Explorer"),
+    # (upstream's own community: links we do not carry, kept as they are so that a merge shows them)
+    ("discord.gg/rustyfiles", "discord.gg/K2banZ36zJ"),
 ]
 
 WORD = re.compile(r"(?<![A-Za-z0-9])rustyfiles(?![A-Za-z0-9])")
@@ -79,6 +81,16 @@ def rebrand(text):
     text = WORD.sub(lambda m: replacement(m.string, m.start()), text)
     # rustyfiles' -> Moon Explorer's (the old name ended in an s)
     return re.sub(r"Moon Explorer' (?=\w)", "Moon Explorer's ", text)
+
+
+# Languages that add a bare s to a name that owns something ("Moon Explorers Fenster"), where English writes 's.
+BARE_S = {"da", "da-DK", "de", "de-DE", "nb", "nb-NO", "sv", "sv-SE"}
+
+
+def rebrand_translation(text, language):
+    """As `rebrand`, for a translation: many languages hang their case endings on the name ("rustyfilesin", "rustyfilesa")."""
+    text = rebrand(re.sub(r"(?<![A-Za-z0-9/.])rustyfiles(?=[^\W\d_])", "Moon Explorer", text))
+    return re.sub(r"Moon Explorer's\b", "Moon Explorers", text) if language in BARE_S else text
 
 
 def rename_path(path):
@@ -126,9 +138,24 @@ def rebrand_locales(folder):
         path = os.path.join(folder, name)
         with open(path, encoding="utf-8", newline="") as f:
             raw = f.read()
-        data = {remap.get(k, k): (rebrand(v) if isinstance(v, str) else v) for k, v in json.loads(raw).items()}
+        language = name[:-5]
+        data = {remap.get(k, k): (rebrand_translation(v, language) if isinstance(v, str) else v) for k, v in json.loads(raw).items()}
         with open(path, "w", encoding="utf-8", newline="") as f:
             f.write(dump_like(raw, data))
+
+
+def rebrand_mac_language(path):
+    """The Mac app's translations: English text -> translation, one pair a line."""
+    with open(path, encoding="utf-8", newline="") as f:
+        data = json.load(f)
+    language = os.path.basename(path)[:-5]
+    write_mac_language(path, {rebrand(k): rebrand_translation(v, language) for k, v in data.items()})
+
+
+def write_mac_language(path, data):
+    lines = (f"{json.dumps(k, ensure_ascii=False)}: {json.dumps(v, ensure_ascii=False)}" for k, v in data.items())
+    with open(path, "w", encoding="utf-8", newline="") as f:
+        f.write("{\n" + ",\n".join(lines) + "\n}")
 
 
 def git(*args, cwd=ROOT, env=None, data=None):
@@ -156,6 +183,8 @@ def renamed_tree(upstream, commit, work):
                 continue
             if here.endswith(os.path.join("rf-app", "locales")):
                 locales = here
+            elif rel.startswith("macos/Localization/") and rel.endswith(".json"):
+                rebrand_mac_language(path)
             elif is_text(rel):
                 try:
                     with open(path, encoding="utf-8", newline="") as f:
@@ -175,6 +204,54 @@ def renamed_tree(upstream, commit, work):
     git_dir = {"GIT_DIR": git("rev-parse", "--absolute-git-dir")}
     git("-c", "core.autocrlf=false", "add", "-A", "-f", ".", cwd=folder, env={**index, **git_dir})
     return git("write-tree", cwd=folder, env={**index, **git_dir})
+
+
+def merge_pairs(base, ours, theirs):
+    """Three-way merge of two dictionaries: theirs, with every pair we added, changed or removed since the base."""
+    out = dict(theirs)
+    for k, v in ours.items():
+        if base.get(k) != v:
+            out[k] = v
+    for k in base:
+        if k not in ours:
+            out.pop(k, None)
+    return out
+
+
+def solve_translations(path):
+    """The translation files are lists of pairs: both sides adding lines at the end is no conflict. False: not such a file."""
+    if path == "crates/rf-app/src/i18n_en.rs":
+        with open(os.path.join(ROOT, path), encoding="utf-8", newline="") as f:
+            text = f.read()
+        key = re.compile(r'^    \("((?:[^"\\]|\\.)*)",', re.M)
+
+        def both(m):
+            if m["base"].strip():
+                return m[0]
+            have = set(key.findall(text[: m.start()] + m["theirs"] + text[m.end():]))
+            ours = [l for l in m["ours"].splitlines(True) if not ((k := key.match(l)) and k[1] in have)]
+            return "".join(ours) + m["theirs"]
+
+        text = re.sub(r"<<<<<<< .*\n(?P<ours>(?:.*\n)*?)\|{7} .*\n(?P<base>(?:.*\n)*?)=======\n(?P<theirs>(?:.*\n)*?)>>>>>>> .*\n", both, text)
+        with open(os.path.join(ROOT, path), "w", encoding="utf-8", newline="") as f:
+            f.write(text)
+        return "<<<<<<<" not in text
+    mac = path.startswith("macos/Localization/")
+    if not (mac or path.startswith("crates/rf-app/locales/")) or not path.endswith(".json"):
+        return False
+    base, ours, theirs = (json.loads(git("show", f":{n}:{path}")) for n in (1, 2, 3))
+    full = os.path.join(ROOT, path)
+    if mac:
+        write_mac_language(full, merge_pairs(base, ours, theirs))
+        return True
+    if isinstance(theirs, list):
+        by_id = [{e["id"]: e for e in side} for side in (base, ours, theirs)]
+        merged = list(merge_pairs(*by_id).values())
+    else:
+        merged = merge_pairs(base, ours, theirs)
+    with open(full, "w", encoding="utf-8", newline="") as f:
+        f.write(dump_like(git("show", f":3:{path}") + "\n", merged))
+    return True
 
 
 def newest_stable(upstream):
@@ -207,8 +284,15 @@ def main():
     state.update(version=ref, commit=new)
     with open(STATE, "w", encoding="utf-8") as f:
         f.write(json.dumps(state, indent=2) + "\n")
-    conflicts = git("diff", "--name-only", "--diff-filter=U").split("\n")
-    print(f"{len([c for c in conflicts if c])} file(s) with conflicts" if merged.returncode else "merged without conflicts")
+    conflicts = [c for c in git("diff", "--name-only", "--diff-filter=U").split("\n") if c]
+    for path in list(conflicts):
+        if solve_translations(path):
+            git("add", path)
+            conflicts.remove(path)
+    if merged.returncode and not conflicts:
+        print("merged (only translations met, solved pair by pair)")
+    else:
+        print("\n".join([f"{len(conflicts)} file(s) with conflicts:", *conflicts]) if conflicts else "merged without conflicts")
 
 
 if __name__ == "__main__":
