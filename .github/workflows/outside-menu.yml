@@ -20,6 +20,19 @@ jobs:
       - name: Try it
         shell: powershell
         run: scripts/try-outside-menu.ps1 -Build build/target/release -Out outside-menu
+      - name: Pictures in the log
+        if: always()
+        shell: powershell
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          $jpg = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object MimeType -eq "image/jpeg"
+          $q = New-Object System.Drawing.Imaging.EncoderParameters 1
+          $q.Param[0] = New-Object System.Drawing.Imaging.EncoderParameter ([System.Drawing.Imaging.Encoder]::Quality), 60L
+          foreach ($f in Get-ChildItem outside-menu/*.png) {
+            $i = [System.Drawing.Image]::FromFile($f.FullName); $m = New-Object System.IO.MemoryStream; $i.Save($m, $jpg, $q); $i.Dispose()
+            $b = [Convert]::ToBase64String($m.ToArray())
+            for ($k = 0; $k -lt $b.Length; $k += 4000) { "PIC $($f.BaseName) " + $b.Substring($k, [Math]::Min(4000, $b.Length - $k)) }
+          }
       - uses: actions/upload-artifact@v4
         if: always()
         with:

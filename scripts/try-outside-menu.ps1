@@ -30,7 +30,11 @@ public static class W {
     while (h != IntPtr.Zero && o.Count < 16) { o.Add(C(h)); if (h == root) break; h = GetAncestor(h, 1); } return string.Join(" < ", o); }
   public static List<string> All(string cls, uint pid) { var o = new List<string>();
     EnumWindows((h, l) => { uint p; GetWindowThreadProcessId(h, out p); R r; GetWindowRect(h, out r);
-      if (IsWindowVisible(h) && (cls == null || C(h) == cls) && (pid == 0 || p == pid) && r.Ri - r.L > 8) o.Add(h.ToInt64() + "|" + C(h) + "|" + r.L + "," + r.T + "," + r.Ri + "," + r.B); return true; }, IntPtr.Zero); return o; }
+      if (IsWindowVisible(h) && (string.IsNullOrEmpty(cls) || C(h) == cls) && (pid == 0 || p == pid) && r.Ri - r.L > 8) o.Add(h.ToInt64() + "|" + C(h) + "|" + r.L + "," + r.T + "," + r.Ri + "," + r.B); return true; }, IntPtr.Zero); return o; }
+  [DllImport("user32", CharSet = CharSet.Unicode)] static extern IntPtr FindWindowExW(IntPtr p, IntPtr a, string c, string t);
+  public static IntPtr DesktopList() { IntPtr v = IntPtr.Zero;
+    EnumWindows((h, l) => { var c = C(h); if (c != "Progman" && c != "WorkerW") return true; var d = FindWindowExW(h, IntPtr.Zero, "SHELLDLL_DefView", null);
+      if (d == IntPtr.Zero) return true; v = FindWindowExW(d, IntPtr.Zero, "SysListView32", null); return false; }, IntPtr.Zero); return v; }
   public static void RightClick(int x, int y) { SetCursorPos(x, y); System.Threading.Thread.Sleep(300); mouse_event(8, 0, 0, 0, UIntPtr.Zero); System.Threading.Thread.Sleep(60); mouse_event(16, 0, 0, 0, UIntPtr.Zero); }
 }
 "@
@@ -65,25 +69,25 @@ if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process e
 $app = Start-Process "$root\current\moon-explorer.exe" -PassThru
 Start-Sleep 12
 Shot "0-started"
-"ours after the start:"; [W]::All($null, $app.Id)
+"ours after the start:"; [W]::All("", $app.Id)
 # away with its window: the menu has to work from the background
-foreach ($w in [W]::All($null, $app.Id)) { [void][W]::PostMessageW([IntPtr][long]$w.Split("|")[0], 0x10, [IntPtr]::Zero, [IntPtr]::Zero) }
+foreach ($w in [W]::All("", $app.Id)) { [void][W]::PostMessageW([IntPtr][long]$w.Split("|")[0], 0x10, [IntPtr]::Zero, [IntPtr]::Zero) }
 Start-Sleep 3
 "still running: $(-not $app.HasExited)"
 
 $failed = @()
 function Try-Click($name, $x, $y) {
     "--- $name at $x,$y : $([W]::Chain($x, $y))"
-    $before = [W]::All($null, $app.Id)
+    $before = [W]::All("", $app.Id)
     [W]::RightClick($x, $y)
     Start-Sleep 3
     Shot $name
-    $new = @([W]::All($null, $app.Id) | Where-Object { $_ -notin $before })
+    $new = @([W]::All("", $app.Id) | Where-Object { $_ -notin $before })
     "ours: $($new -join ' ; ')"
     "Windows' menus: $([W]::All('#32768', 0) -join ' ; ') $([W]::All('Microsoft.UI.Content.PopupWindowSiteBridge', 0) -join ' ; ')"
     if (-not $new) { $script:failed += $name }
     [System.Windows.Forms.SendKeys]::SendWait("{ESC}"); Start-Sleep 1
-    $left = @([W]::All($null, $app.Id) | Where-Object { $_ -notin $before })
+    $left = @([W]::All("", $app.Id) | Where-Object { $_ -notin $before })
     if ($left) { "still open after Esc: $($left -join ' ; ')"; $script:failed += "$name (Esc)" }
 }
 
@@ -103,8 +107,15 @@ if ($ex) {
     [void][W]::ShowWindow($h, 6)
     Start-Sleep 2
 } else { $failed += "no Explorer window" }
-$e = Element ([System.Windows.Automation.AutomationElement]::RootElement.FindFirst("Children", (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ClassNameProperty, "Progman")))) "Desk.txt"
-if (-not $e) { $e = Element ([System.Windows.Automation.AutomationElement]::RootElement) "Desk" }
+$list = [W]::DesktopList()
+"desktop list: $list"
+$e = $null
+if ($list -ne [IntPtr]::Zero) {
+    $d = [System.Windows.Automation.AutomationElement]::FromHandle($list)
+    $all = $d.FindAll("Children", [System.Windows.Automation.Condition]::TrueCondition)
+    "desktop items: $(@($all | ForEach-Object { $_.Current.Name }) -join ' ; ')"
+    $e = @($all | Where-Object { $_.Current.Name -in "Desk.txt", "Desk" })[0]
+}
 if ($e) { $r = $e.Current.BoundingRectangle; "desktop item: $r"; Try-Click "3-desktop-file" ([int]($r.X + $r.Width / 2)) ([int]($r.Y + 20)) } else { "Desk.txt not found"; $failed += "3-desktop-file (not found)" }
 Try-Click "4-desktop-empty" 600 420
 Copy-Item "$root\data\moon-explorer.log" $Out -ErrorAction SilentlyContinue
