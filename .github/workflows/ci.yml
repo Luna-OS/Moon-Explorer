@@ -130,6 +130,7 @@ jobs:
         # the same script the release runs: the app, Velopack's packages (channel osx) and the disk image
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          RF_TRIAL: 1
         run: macos/tools/release.sh
       - name: Take pictures of the app
         run: macos/tools/look.sh
