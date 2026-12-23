@@ -259,7 +259,7 @@ FILES = {
     "php": ("#8b93cf", "#565e9f", "#d8dbf0", word("PHP"), "php phtml"),
     "ruby": ("#ea5a62", "#a81f35", "#f9c9cc", word("RB"), "rb erb gemspec"),
     "lua": ("#5a76d6", "#2a3f9a", "#ccd6f6", word("LUA"), "lua"),
-    "script": ("#5a5480", "#2c2750", "#b9b3da", MARKS["prompt"], "sh bash zsh fish ps1 psm1 bat cmd command awk"),
+    "script": ("#7f77b8", "#474080", "#cfcaf0", MARKS["prompt"], "sh bash zsh fish ps1 psm1 bat cmd command awk"),
     "config": ("#93a0b0", "#5d6b7d", "#d9dfe6", MARKS["sliders"], "ini cfg conf config yaml yml toml env properties reg inf editorconfig gitignore gitattributes lock rc theme"),
     "database": ("#4fb8a0", "#1f7f6b", "#c3ebe1", MARKS["database"], "sql db sqlite sqlite3 db3 mdb accdb dbf parquet"),
     "font": ("#8c88a6", "#565273", "#d8d6e4", MARKS["type"], "ttf otf woff woff2 ttc eot fon"),

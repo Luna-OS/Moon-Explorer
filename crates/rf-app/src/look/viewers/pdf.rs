@@ -345,7 +345,11 @@ impl Render for PdfView {
                 .child(
                     canvas(
                         move |bounds, _, cx| {
-                            let _ = me.update(cx, |v, cx| v.set_pane_width(f32::from(bounds.size.width), cx));
+                            // (after this frame: a repaint asked for while one is being drawn is dropped)
+                            let me = me.clone();
+                            cx.defer(move |cx| {
+                                let _ = me.update(cx, |v, cx| v.set_pane_width(f32::from(bounds.size.width), cx));
+                            });
                         },
                         |_, _, _, _| {},
                     )
