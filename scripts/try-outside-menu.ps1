@@ -107,17 +107,13 @@ if ($ex) {
     [void][W]::ShowWindow($h, 6)
     Start-Sleep 2
 } else { $failed += "no Explorer window" }
-$list = [W]::DesktopList()
-"desktop list: $list"
-$e = $null
-if ($list -ne [IntPtr]::Zero) {
-    $d = [System.Windows.Automation.AutomationElement]::FromHandle($list)
-    $all = $d.FindAll("Children", [System.Windows.Automation.Condition]::TrueCondition)
-    "desktop items: $(@($all | ForEach-Object { $_.Current.Name }) -join ' ; ')"
-    $e = @($all | Where-Object { $_.Current.Name -in "Desk.txt", "Desk" })[0]
-}
-if ($e) { $r = $e.Current.BoundingRectangle; "desktop item: $r"; Try-Click "3-desktop-file" ([int]($r.X + $r.Width / 2)) ([int]($r.Y + 20)) } else { "Desk.txt not found"; $failed += "3-desktop-file (not found)" }
-Try-Click "4-desktop-empty" 600 420
+(New-Object -ComObject Shell.Application).MinimizeAll()
+Start-Sleep 3
+Shot "3-desktop"
+"desktop list: $([W]::DesktopList())"
+# (the runner's icons stand in the first column: the Recycle Bin, then shortcuts)
+Try-Click "4-desktop-shortcut" 38 130
+Try-Click "5-desktop-empty" 600 420
 Copy-Item "$root\data\moon-explorer.log" $Out -ErrorAction SilentlyContinue
 "---- log"; Get-Content "$root\data\moon-explorer.log" -ErrorAction SilentlyContinue | Select-Object -Last 80
 Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue
