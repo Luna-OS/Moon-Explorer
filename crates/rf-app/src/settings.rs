@@ -772,6 +772,11 @@ pub struct MenuPrefs {
     pub refresh: bool,
     /// Show the "Show hidden items" item in the context menu.
     pub show_hidden: bool,
+    /// What the menu is about at its top: the item's picture, name and facts, or the folder's.
+    pub header: bool,
+    /// This menu in File Explorer's windows and on Windows' desktop too, in place of Windows' own (`ctx_menu::outside`). Off by default:
+    /// it changes other windows than ours. Only while Moon Explorer runs.
+    pub outside: bool,
 }
 
 impl Default for MenuPrefs {
@@ -807,6 +812,8 @@ impl Default for MenuPrefs {
             properties: true,
             refresh: true,
             show_hidden: true,
+            header: true,
+            outside: false,
         }
     }
 }
@@ -3352,6 +3359,8 @@ impl Settings {
         rf_win::tray::set_icon_file(self.app_icon.as_deref());
         crate::background::sync_tray(self.run_in_background, self.hide_tray_icon);
         crate::background::sync_explorer_catch(self.catch_explorer_windows);
+        #[cfg(windows)]
+        crate::ctx_menu::outside::sync(self.menu.outside);
         crate::cursor_blur::sync(self);
         crate::themes::set(&self.theme_folder);
         rf_win::thumb_disk::configure(

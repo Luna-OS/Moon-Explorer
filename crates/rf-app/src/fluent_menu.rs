@@ -244,6 +244,16 @@ pub struct Menu {
     pub items: Vec<Item>,
 }
 
+/// What a file-list menu is about, drawn at its top (the Moon look): the item's picture, its name, and a line of facts under it. While
+/// the pointer is on a quick button that line names the button instead.
+pub struct Header {
+    pub icon: MenuIcon,
+    pub title: SharedString,
+    pub detail: SharedString,
+    /// The small button at its end: "Customize menu".
+    pub customize: Option<Run>,
+}
+
 /// State of the lazy submenu.
 pub enum Pending {
     Ready(Rc<Vec<Item>>),
@@ -266,6 +276,14 @@ fn menu_w() -> f32 {
 /// The quick bar's button row height: lower with compact menus.
 fn quick_row_h() -> f32 {
     sized(if crate::settings::compact_menus() { 36. } else { 44. })
+}
+/// The height of a menu's [`Header`], the space around it included.
+fn head_h() -> f32 {
+    sized(50.)
+}
+/// The width of a menu with a header: a little more than the usual one, for the key caps beside long names.
+fn header_menu_w() -> f32 {
+    sized(if crate::settings::compact_menus() { 280. } else { 324. })
 }
 /// Space below the quick bar's divider, matching an ordinary `Item::Separator`'s bottom half (issue 2664).
 fn quick_sep_bottom(m: &Metrics) -> f32 {
@@ -292,7 +310,10 @@ const EDGE: f32 = 8.;
 const HOVER_DELAY: Duration = Duration::from_millis(220);
 
 pub struct MenuView {
+    header: Option<Header>,
     quick: Vec<Quick>,
+    /// The quick button the pointer is on (the header names it).
+    quick_hover: Option<usize>,
     root: Rc<Vec<Item>>,
     /// Bumped by `set_root` (the root popup must be rebuilt).
     root_gen: u64,
@@ -368,6 +389,37 @@ struct HostState {
     popup: bool,
     wins: Wins,
     on_dismiss: Rc<RefCell<Option<Box<dyn FnOnce(&mut App)>>>>,
+    /// The menu stands over another program's window (see [`show_outside`]).
+    outside: Option<Outside>,
+}
+
+/// A menu over another program's window: `main` is a window nobody sees, so it is never activated and goes with the menu.
+#[derive(Clone)]
+pub struct Outside {
+    /// The menu was closed with Esc: the keyboard goes back to the window under it.
+    pub give_back: Rc<dyn Fn(&mut App)>,
+    /// The menu is gone, its command (if one was chosen) started: the window that carried it is not needed any more.
+    pub done: Rc<dyn Fn(&mut App)>,
+}
+
+thread_local! {
+    /// The windows of menus over other programs' windows (their levels, and the windows that carry them).
+    static OUTSIDE_WINDOWS: RefCell<Vec<WindowId>> = const { RefCell::new(Vec::new()) };
+}
+
+/// Notes a window as one of a menu outside ([`outside_window_closed`]).
+pub(crate) fn note_outside_window(id: WindowId) {
+    OUTSIDE_WINDOWS.with(|w| w.borrow_mut().push(id));
+}
+
+/// Whether the window that just closed belonged to a menu outside; asked once per window. Such a window coming and going while the app
+/// runs in the background is no "last window closed", which would put every window away, the menu's other levels first.
+pub(crate) fn outside_window_closed(id: WindowId) -> bool {
+    OUTSIDE_WINDOWS.with(|w| {
+        let mut w = w.borrow_mut();
+        let at = w.iter().position(|i| *i == id);
+        at.map(|i| w.swap_remove(i)).is_some()
+    })
 }
 
 struct Host(Option<HostState>);
@@ -379,48 +431,78 @@ fn host(cx: &App) -> Option<HostState> {
 
 /// Opens `menu` at `pos` (window coordinates), replacing any open menu.
 pub fn show(menu: Menu, pos: Point<Pixels>, window: &mut Window, cx: &mut App) -> Entity<MenuView> {
-    show_ex(menu, pos, None, false, false, None, 0., window, cx)
+    show_ex(menu, None, pos, None, false, false, None, 0., window, cx)
 }
 
 /// Opens a file-list context menu with Explorer-style icons when its theme is enabled.
 pub fn show_context(menu: Menu, pos: Point<Pixels>, window: &mut Window, cx: &mut App) -> Entity<MenuView> {
     let explorer_context = cx.global::<crate::settings::Settings>().windows_file_explorer_theme;
-    show_ex(menu, pos, None, explorer_context, false, None, 0., window, cx)
+    show_ex(menu, None, pos, None, explorer_context, false, None, 0., window, cx)
 }
 
 /// [`show_context`] with the lazy submenu `hold` held back from the start (see [`MenuView::hold_back`]): taken out before the menu's
 /// window is made, so the window does not open with the row's height and then shrink (issue 368).
-pub fn show_context_holding(menu: Menu, pos: Point<Pixels>, hold: &'static str, window: &mut Window, cx: &mut App) -> Entity<MenuView> {
+/// `header`: what the menu is about, shown at its top in the Moon look (never in the Explorer look, whose menus have none).
+pub fn show_context_holding(menu: Menu, header: Option<Header>, pos: Point<Pixels>, hold: &'static str, window: &mut Window, cx: &mut App) -> Entity<MenuView> {
     let explorer_context = cx.global::<crate::settings::Settings>().windows_file_explorer_theme;
-    show_ex(menu, pos, None, explorer_context, false, Some(hold), 0., window, cx)
+    show_ex(menu, header.filter(|_| !explorer_context), pos, None, explorer_context, false, Some(hold), 0., window, cx)
 }
 
 /// Opens a file-list context menu with the original app icons.
 pub fn show_context_original_icons(menu: Menu, pos: Point<Pixels>, window: &mut Window, cx: &mut App) -> Entity<MenuView> {
     let explorer_context = cx.global::<crate::settings::Settings>().windows_file_explorer_theme;
-    show_ex(menu, pos, None, explorer_context, true, None, 0., window, cx)
+    show_ex(menu, None, pos, None, explorer_context, true, None, 0., window, cx)
 }
 
 /// Desktop menus match the Dock's glass in Automatic mode, even when their own window has no glass.
 pub fn show_on_glass(menu: Menu, pos: Point<Pixels>, window: &mut Window, cx: &mut App) -> Entity<MenuView> {
-    show_ex(menu, pos, Some(crate::settings::glass_available()), false, false, None, 0., window, cx)
+    show_ex(menu, None, pos, Some(crate::settings::glass_available()), false, false, None, 0., window, cx)
 }
 
 /// [`show`] at least `width` wide: a menu of long names (Windows Terminal's profiles, "Developer Command Prompt for VS 18") that
 /// the usual width would cut short. Its submenus are as wide.
 pub fn show_wide(menu: Menu, pos: Point<Pixels>, width: f32, window: &mut Window, cx: &mut App) -> Entity<MenuView> {
-    show_ex(menu, pos, None, false, false, None, width, window, cx)
+    show_ex(menu, None, pos, None, false, false, None, width, window, cx)
+}
+
+/// Opens a menu over another program's window: at the origin of `window`, a window of ours nobody sees that stands where the click
+/// was. `None` when its windows could not be made (nothing is left behind).
+#[cfg(windows)]
+pub fn show_outside(menu: Menu, header: Header, hold: &'static str, outside: Outside, window: &mut Window, cx: &mut App) -> Option<Entity<MenuView>> {
+    let explorer_context = cx.global::<crate::settings::Settings>().windows_file_explorer_theme;
+    let glass = Some(crate::settings::glass_available());
+    let header = Some(header).filter(|_| !explorer_context);
+    let view = show_inner(menu, header, Point::default(), glass, explorer_context, false, Some(hold), 0., Some(outside), window, cx);
+    is_showing(&view, cx).then_some(view)
 }
 
 #[allow(clippy::too_many_arguments)]
 fn show_ex(
     menu: Menu,
+    header: Option<Header>,
     pos: Point<Pixels>,
     auto_liquid: Option<bool>,
     explorer_context: bool,
     original_icons: bool,
     hold: Option<&'static str>,
     min_w: f32,
+    window: &mut Window,
+    cx: &mut App,
+) -> Entity<MenuView> {
+    show_inner(menu, header, pos, auto_liquid, explorer_context, original_icons, hold, min_w, None, window, cx)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn show_inner(
+    menu: Menu,
+    header: Option<Header>,
+    pos: Point<Pixels>,
+    auto_liquid: Option<bool>,
+    explorer_context: bool,
+    original_icons: bool,
+    hold: Option<&'static str>,
+    min_w: f32,
+    outside: Option<Outside>,
     window: &mut Window,
     cx: &mut App,
 ) -> Entity<MenuView> {
@@ -434,7 +516,9 @@ fn show_ex(
     let main = window.window_handle();
     let menu = if cx.global::<crate::settings::Settings>().menu.quick_as_rows { quick_into_rows(menu) } else { menu };
     let view = cx.new(|cx| MenuView {
+        header,
         quick: menu.quick,
+        quick_hover: None,
         // (rows the settings turn off leave their separators behind: two in a row, or one at an end, issue 4351)
         root: Rc::new(without_stray_separators(menu.items)),
         root_gen: 0,
@@ -472,8 +556,9 @@ fn show_ex(
         let display = crate::theme::popup_display(window, cx);
         let wins: Wins = Default::default();
         view.update(cx, |m, _| m.popup = Some(PopupState { anchor, area, display, wins: wins.clone() }));
-        cx.set_global(Host(Some(HostState { main, view: view.clone(), restore: restore.clone(), popup: true, wins, on_dismiss: Default::default() })));
-        gpui_platform_windows::KEEP_ACTIVE_LOOK.store(true, std::sync::atomic::Ordering::Relaxed);
+        cx.set_global(Host(Some(HostState { main, view: view.clone(), restore: restore.clone(), popup: true, wins: wins.clone(), on_dismiss: Default::default(), outside: outside.clone() })));
+        // (over another program's window no window of ours was the active one)
+        gpui_platform_windows::KEEP_ACTIVE_LOOK.store(outside.is_none(), std::sync::atomic::Ordering::Relaxed);
         if sync_popups(&view, cx) {
             // follow level changes (submenus opening, shell items arriving)
             cx.observe(&view, |view, cx| {
@@ -483,13 +568,29 @@ fn show_ex(
             })
             .detach();
             watch_orphan(view.clone(), cx);
+            // (a program in the background does not get the keyboard for its new window by itself)
+            if outside.is_some()
+                && let Some(root) = wins.borrow().first().map(|w| w.0)
+            {
+                cx.defer(move |cx| {
+                    let hwnd = root.update(cx, |_, window, _| crate::look::window::hwnd_of(window)).unwrap_or(0);
+                    if hwnd != 0 {
+                        cx.spawn(async move |_| rf_win::window::bring_to_front_quietly(hwnd)).detach();
+                    }
+                });
+            }
             return view;
         }
         log::warn!("menu: popup window failed, drawing in-window");
         gpui_platform_windows::KEEP_ACTIVE_LOOK.store(false, std::sync::atomic::Ordering::Relaxed);
         view.update(cx, |m, _| m.popup = None);
     }
-    cx.set_global(Host(Some(HostState { main, view: view.clone(), restore, popup: false, wins: Default::default(), on_dismiss: Default::default() })));
+    // (there is no window to draw it in: the caller sees that it is not open)
+    if outside.is_some() {
+        cx.set_global(Host(None));
+        return view;
+    }
+    cx.set_global(Host(Some(HostState { main, view: view.clone(), restore, popup: false, wins: Default::default(), on_dismiss: Default::default(), outside: None })));
     window.focus(&view.read(cx).focus.clone(), cx);
     window.refresh();
     view
@@ -641,7 +742,7 @@ fn watch_orphan(view: Entity<MenuView>, cx: &mut App) {
                         rects.len() == wins.len() && !rects.iter().any(|r| r.contains(c.0, c.1))
                     });
                 // (a screenshot is being taken: the overlay is in front and the user drags over it, see `capture_in_front`)
-                if geo::menu_orphaned(outside, front_is_ours(), opened.elapsed().as_millis() as u64) && !capture_in_front() {
+                if geo::menu_orphaned(outside, h.outside.is_some() || front_is_ours(), opened.elapsed().as_millis() as u64) && !capture_in_front() {
                     log::info!("menu: put away by its watch (it was not the window in front)");
                     let _ = h.main.update(cx, |_, window, cx| close_inner(false, window, cx));
                     return false;
@@ -695,6 +796,13 @@ fn close_inner(restore_window: bool, window: &mut Window, cx: &mut App) {
     cx.defer(move |cx| {
         for w in wins {
             let _ = w.update(cx, |_, window, _| window.remove_window());
+        }
+        if let Some(o) = &h.outside {
+            if restore_window && host(cx).is_none() {
+                (o.give_back)(cx);
+            }
+            (o.done)(cx);
+            return;
         }
         // A menu opened meanwhile (a right click on another file while this one was open, which closes this one first): the app's
         // window is not activated again, that took the new menu's windows out of the front and so closed the new menu at once
@@ -754,6 +862,7 @@ fn run_in_main(run: Run, window: &mut Window, cx: &mut App) {
     let wins: Vec<AnyWindowHandle> = h.wins.borrow().iter().map(|w| w.0).collect();
     let main = h.main;
     let restore = h.restore;
+    let outside = h.outside;
     cx.defer(move |cx| {
         for w in wins {
             let _ = w.update(cx, |_, window, _| window.remove_window());
@@ -765,6 +874,11 @@ fn run_in_main(run: Run, window: &mut Window, cx: &mut App) {
             window.refresh();
             run(window, cx);
         });
+        // (the window under the menu comes to the front by itself when the menu's windows go)
+        if let Some(o) = &outside {
+            (o.done)(cx);
+            return;
+        }
         // Two-step defer: runs after commands that defer opening a new window (OpenInNewWindow,
         // sidebar menu, detach_tab) and after dispatched actions whose handlers defer it (NewWindow).
         cx.defer(move |cx| {
@@ -815,7 +929,12 @@ fn sync_popups(view: &Entity<MenuView>, cx: &mut App) -> bool {
     // the stale ones
     for (lv, key) in wanted.iter().enumerate().skip(keep) {
         match open_level(view.clone(), lv, key.bounds, lv == 0, dark, liquid, display, background, cx) {
-            Some(h) => wins.push((h, key.clone())),
+            Some(h) => {
+                if host(cx).is_some_and(|h| h.outside.is_some()) {
+                    note_outside_window(h.window_id());
+                }
+                wins.push((h, key.clone()))
+            }
             None if lv == 0 => return false,
             None => break,
         }
@@ -1153,6 +1272,14 @@ fn keep_open_before_inlined(open: &[usize], inlined_at: Option<usize>) -> bool {
 }
 
 impl MenuView {
+    /// The header's picture, when it was still being read as the menu opened.
+    pub fn set_header_picture(&mut self, picture: Arc<RenderImage>, cx: &mut Context<Self>) {
+        if let Some(h) = &mut self.header {
+            h.icon = MenuIcon::Image(picture);
+            cx.notify();
+        }
+    }
+
     /// Replaces the top-level items (a drop-down whose content arrives late).
     pub fn set_root(&mut self, items: Vec<Item>, cx: &mut Context<Self>) {
         self.root = Rc::new(without_stray_separators(items));
@@ -1474,9 +1601,16 @@ impl MenuView {
     fn render_quick(&self, p: &Palette, cx: &mut Context<Self>) -> AnyElement {
         let m = liquid::metrics(self.liquid);
         let explorer_toolbar = self.explorer_context && self.quick.len() >= 4;
-        let mut row = h_flex().h(px(quick_row_h())).px_1().items_center();
-        if explorer_toolbar {
-            row = row.w_full();
+        let moon = self.moon();
+        let named = self.header.is_some();
+        // (one or two buttons have room for their names)
+        let labels = moon && self.quick.len() <= 2;
+        let mut row = h_flex().h(px(quick_row_h())).items_center();
+        if !moon {
+            row = row.px_1();
+        }
+        if explorer_toolbar || moon {
+            row = row.w_full().when(moon, |d| d.gap_1());
         } else {
             row = row.gap_1();
         }
@@ -1488,17 +1622,42 @@ impl MenuView {
             row = row.child(
                 div()
                     .id(("mq", i))
-                    .when(explorer_toolbar, |d| d.flex_1())
-                    .when(!explorer_toolbar, |d| d.w(px(sized(36.))))
+                    // (the Moon look: tiles that share the row, no wider than a tile looks right when there are few)
+                    .when(explorer_toolbar || moon, |d| d.flex_1())
+                    .when(moon && !labels, |d| d.max_w(px(sized(64.))))
+                    .when(labels, |d| d.min_w_0().px_2().gap_2().map(|d| if crate::settings::compact_menus() { d.text_size(compact_text()) } else { d.text_sm() }))
+                    .when(!explorer_toolbar && !moon, |d| d.w(px(sized(36.))))
                     .h(px(sized(if crate::settings::compact_menus() { 28. } else { 32. })))
                     .flex()
                     .items_center()
                     .justify_center()
-                    .rounded(px(4.))
-                    .tooltip(move |w, cx| menu_tooltip(tip.clone(), w, cx))
-                    .text_color(if q.enabled { p.text } else { p.text_tertiary })
+                    .rounded(px(if moon { 7. } else { 4. }))
+                    // (with a header, its second line names the button the pointer is on)
+                    .when(!named, |d| d.tooltip(move |w, cx| menu_tooltip(tip.clone(), w, cx)))
+                    .when(named, |d| {
+                        d.on_hover(cx.listener(move |m, on: &bool, _, cx| {
+                            if *on {
+                                m.quick_hover = Some(i);
+                            } else if m.quick_hover == Some(i) {
+                                m.quick_hover = None;
+                            }
+                            cx.notify();
+                        }))
+                    })
+                    .text_color(match (q.enabled, moon) {
+                        (false, _) => p.text_tertiary,
+                        (true, true) => p.accent,
+                        (true, false) => p.text,
+                    })
+                    .when(moon, |d| d.bg(p.accent.opacity(if q.enabled { 0.09 } else { 0.04 })))
                     .when(q.enabled, |d| {
-                        d.hover(|s| s.bg(p.hover))
+                        // (Delete turns red under the pointer)
+                        let danger = moon && icon == L::Trash;
+                        d.hover(|s| match (danger, moon) {
+                            (true, _) => s.bg(p.danger.opacity(0.18)).text_color(p.danger),
+                            (_, true) => s.bg(p.accent.opacity(0.20)),
+                            _ => s.bg(p.hover),
+                        })
                             .active(|s| s.bg(p.pressed))
                             .on_click(cx.listener(move |_, _, window, cx| run_in_main(run.clone(), window, cx)))
                     })
@@ -1508,6 +1667,9 @@ impl MenuView {
                         lucide_menu_icon(icon, true, false, tint)
                     } else {
                         Icon::new(q.icon).size(icon_size()).into_any_element()
+                    })
+                    .when(labels, |d| {
+                        d.child(div().min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap().text_color(if q.enabled { p.text } else { p.text_tertiary }).child(split_tip(&q.tip).0))
                     }),
             );
             if explorer_toolbar && i + 1 < self.quick.len() {
@@ -1563,6 +1725,7 @@ impl MenuView {
     fn render_row(&self, level: usize, ix: usize, item: &Item, column: bool, side_col: bool, p: &Palette, cx: &mut Context<Self>) -> AnyElement {
         let highlighted = self.hl == Some((level, ix)) || self.open.get(level) == Some(&ix);
         let m = liquid::metrics(self.liquid);
+        let (row_radius, row_hl) = if self.moon() { (6., p.accent.opacity(if p.dark { 0.14 } else { 0.11 })) } else { (4., p.hover) };
         match item {
             // (no row shrinks: in a level that scrolls, the list squeezed its rows to fit instead, and a submenu then opened beside
             // where its row would have been; issue 175)
@@ -1611,7 +1774,7 @@ impl MenuView {
                     .h(px(m.row_h))
                     .flex_shrink_0()
                     // (the liquid highlight is the capsule behind the rows, not a fill of the row)
-                    .when(!self.liquid, |d| d.rounded(px(4.)).when(highlighted && enabled, |d| d.bg(p.hover)).when(enabled, |d| d.active(|s| s.bg(p.pressed))))
+                    .when(!self.liquid, |d| d.rounded(px(row_radius)).when(highlighted && enabled, |d| d.bg(row_hl)).when(enabled, |d| d.active(|s| s.bg(p.pressed))))
                     .on_hover(cx.listener(move |m, on: &bool, _, cx| {
                         if *on {
                             m.hover_row(level, ix, false, cx)
@@ -1637,7 +1800,7 @@ impl MenuView {
                         .active(|d| d.bg(p.pressed))
                         .map(|d| if crate::settings::compact_menus() { d.text_size(compact_text()) } else { d.text_sm() })
                         .text_color(p.text)
-                        .child(div().w(icon_size()).flex_shrink_0().flex().items_center().justify_center().child(lucide_menu_icon(h.icon, self.windows_icons, self.original_icons, None)))
+                        .child(div().w(icon_size()).flex_shrink_0().flex().items_center().justify_center().child(lucide_menu_icon(h.icon, self.windows_icons, self.original_icons, self.moon().then_some(p.accent))))
                         .child(div().flex_1().min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap().child(h.label.clone()))
                         .on_click(cx.listener(move |_, _, window, cx| run_in_main(run.clone(), window, cx)))
                 };
@@ -1673,7 +1836,7 @@ impl MenuView {
                 .id(("mr", level * 1000 + ix))
                 .h(px(m.row_h))
                 .flex_shrink_0()
-                .when(!self.liquid, |d| d.rounded(px(4.)).when(highlighted, |d| d.bg(p.hover)))
+                .when(!self.liquid, |d| d.rounded(px(row_radius)).when(highlighted, |d| d.bg(row_hl)))
                 .on_hover(cx.listener(move |m, on: &bool, _, cx| {
                     if *on {
                         m.hover_row(level, ix, true, cx)
@@ -1824,7 +1987,13 @@ fn row_content(
     let icon_el: AnyElement = match icon {
         MenuIcon::None => div().into_any_element(),
         MenuIcon::Lucide(l) => {
-            let tint = (!original_icons && explorer_context).then(|| explorer_icon_color(l, p.dark)).flatten();
+            let tint = match (original_icons, explorer_context) {
+                (true, _) => None,
+                (false, true) => explorer_icon_color(l, p.dark),
+                // the Moon look: icons in the accent colour (Delete's in red), the words in the text's
+                (false, false) if !enabled => None,
+                (false, false) => Some(if matches!(l, L::Trash | L::TrashOff) { p.danger } else { p.accent }),
+            };
             lucide_menu_icon(l, explorer_context, original_icons, tint)
         }
         MenuIcon::Tinted(l, c) => lucide_menu_icon(l, explorer_context, original_icons, Some(c)),
@@ -1861,9 +2030,23 @@ fn row_content(
         .child(div().w(icon_size()).flex_shrink_0().flex().items_center().justify_center().child(icon_el))
         .child(div().flex_1().min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap().child(label))
         .children(end_side.map(|b| div().flex_shrink_0().flex().items_center().justify_center().child(b)))
-        .children(hint.map(|h| div().flex_shrink_0().text_xs().text_color(p.text_secondary).child(h)))
+        .children(hint.map(|h| {
+            let cap = !explorer_context && !original_icons && !compact && is_keys(&h);
+            div()
+                .flex_shrink_0()
+                .text_xs()
+                .text_color(p.text_secondary)
+                .when(cap, |d| d.px(px(6.)).py(px(1.)).rounded(px(5.)).bg(p.accent.opacity(if p.dark { 0.08 } else { 0.07 })))
+                .child(h)
+        }))
         .when(sub, |d| d.child(Icon::new(L::ChevronRight).size(px(sized(12.))).text_color(p.text_secondary)))
         .into_any_element()
+}
+
+/// Whether a row's hint is a shortcut ("Ctrl+C", "F5", "Del"), drawn as a key cap, and not a word of another kind. Pure.
+fn is_keys(hint: &str) -> bool {
+    let function_key = hint.strip_prefix('F').is_some_and(|n| n.parse::<u8>().is_ok_and(|n| (1..=24).contains(&n)));
+    function_key || matches!(hint, "Enter" | "Del" | "Delete" | "Space" | "Backspace" | "Shift") || ["Ctrl+", "Shift+", "Alt+", "Win+"].iter().any(|m| hint.starts_with(m))
 }
 
 /// A tooltip in a menu: with compact menus its text is the menu's 12 px, not the tooltips' usual 14. It folds inside the panel: a menu's
@@ -1898,7 +2081,81 @@ fn lucide_menu_icon(icon: L, explorer_context: bool, original_icons: bool, tint:
 impl MenuView {
     /// The width of every level: the usual one, or more for a menu opened with [`show_wide`].
     fn width(&self) -> f32 {
-        menu_w().max(self.min_w)
+        let usual = if self.header.is_some() { header_menu_w() } else { menu_w() };
+        usual.max(self.min_w)
+    }
+
+    /// The height the first level gives its header (0 without one).
+    fn head_h(&self) -> f32 {
+        if self.header.is_some() { head_h() } else { 0. }
+    }
+
+    /// The Moon look: our own icons in the accent colour, quick buttons as tiles, shortcuts as key caps. The Explorer look, and menus
+    /// that asked for Windows' or for plain icons, keep theirs.
+    fn moon(&self) -> bool {
+        !self.windows_icons && !self.original_icons
+    }
+
+    fn render_header(&self, h: &Header, p: &Palette, cx: &mut Context<Self>) -> AnyElement {
+        let picture: AnyElement = match &h.icon {
+            MenuIcon::Image(img) => gpui_kit::img(img.clone()).size(px(sized(22.))).object_fit(ObjectFit::Contain).into_any_element(),
+            MenuIcon::Tinted(l, c) => Icon::new(*l).size(px(sized(18.))).text_color(*c).into_any_element(),
+            MenuIcon::Lucide(l) => Icon::new(*l).size(px(sized(18.))).text_color(p.accent).into_any_element(),
+            _ => div().into_any_element(),
+        };
+        let named = self.quick_hover.and_then(|i| self.quick.get(i)).map(|q| split_tip(&q.tip));
+        let detail: AnyElement = match named {
+            Some((name, keys)) => h_flex()
+                .gap_2()
+                .text_color(p.accent)
+                .child(div().min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap().child(name))
+                .children(keys.map(|k| div().flex_shrink_0().text_color(p.text_secondary).child(k)))
+                .into_any_element(),
+            None => div().overflow_hidden().text_ellipsis().whitespace_nowrap().text_color(p.text_secondary).child(h.detail.clone()).into_any_element(),
+        };
+        h_flex()
+            .h(px(head_h()))
+            .flex_shrink_0()
+            .pl(px(6.))
+            .pr_1()
+            .pb(px(2.))
+            .gap(px(10.))
+            .items_center()
+            .child(
+                div()
+                    .size(px(sized(34.)))
+                    .flex_shrink_0()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .rounded(px(8.))
+                    .bg(p.accent.opacity(if p.dark { 0.12 } else { 0.10 }))
+                    .child(picture),
+            )
+            .child(
+                v_flex()
+                    .flex_1()
+                    .min_w_0()
+                    .child(div().text_sm().font_weight(FontWeight::SEMIBOLD).overflow_hidden().text_ellipsis().whitespace_nowrap().child(h.title.clone()))
+                    .child(div().text_xs().child(detail)),
+            )
+            .children(h.customize.clone().map(|run| {
+                div()
+                    .id("menu-customize")
+                    .size(px(sized(26.)))
+                    .flex_shrink_0()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .rounded(px(6.))
+                    .text_color(p.text_tertiary)
+                    .hover(|d| d.bg(p.hover).text_color(p.text))
+                    .active(|d| d.bg(p.pressed))
+                    .tooltip(|w, cx| menu_tooltip(crate::t!("Özelleştir"), w, cx))
+                    .child(Icon::new(L::Settings2).size(px(sized(14.))))
+                    .on_click(cx.listener(move |_, _, window, cx| run_in_main(run.clone(), window, cx)))
+            }))
+            .into_any_element()
     }
 
     /// Whether the panels are drawn with the opaque `border_1` panel (the in-window fallback and the Solid popups), as
@@ -1923,7 +2180,8 @@ impl MenuView {
             // a bordered panel's border sits outside its content (the in-window fallback) or inside its window (the
             // popups): only the popups need the extra 2 px, and the in-window menus keep `level_height` (issue 1877)
             let bordered = self.bordered() && self.popup.is_some() && std::env::var_os("RF_INWINDOW_MENU").is_none();
-            let wanted = popup_height(items, quick, &m, bordered);
+            let head = if lv == 0 { self.head_h() } else { 0. };
+            let wanted = popup_height(items, quick, &m, bordered) + head;
             let h = wanted.min(max_h);
             // (remembered for `render_level`: a level that was given its whole height is never one that scrolls)
             {
@@ -1948,7 +2206,8 @@ impl MenuView {
                     let parent_quick = lv == 1 && !self.quick.is_empty();
                     // (a parent that scrolls: where the row is now; the offset is 0 or below)
                     let scrolled = f32::from(self.scroll_of(lv - 1).offset().y);
-                    let row_y = py0 + m.pad_y + if parent_quick { quick_h(&m) } else { 0. } + parent[..ix].iter().map(|i| i.height(&m)).sum::<f32>() + scrolled;
+                    let parent_head = if lv == 1 { self.head_h() } else { 0. };
+                    let row_y = py0 + m.pad_y + parent_head + if parent_quick { quick_h(&m) } else { 0. } + parent[..ix].iter().map(|i| i.height(&m)).sum::<f32>() + scrolled;
                     let mut x = px0 + self.width() - 2.;
                     if x + self.width() > right - EDGE {
                         x = px0 - self.width() + 2.;
@@ -1982,13 +2241,14 @@ impl MenuView {
     fn render_level(&self, lv: usize, items: &Rc<Vec<Item>>, p: &Palette, max_h: Option<f32>, cx: &mut Context<Self>) -> AnyElement {
         let m = liquid::metrics(self.liquid);
         let quick = lv == 0 && !self.quick.is_empty();
-        let full = level_height(items, quick, &m);
+        let head = if lv == 0 { self.head_h() } else { 0. };
+        let full = level_height(items, quick, &m) + head;
         // `max_h` is the window's height on the popup path, borders included (see `popup_height`): a level that exactly
         // fills its area is not more than the content, so it must not scroll (issue 1877)
         let bordered = self.bordered() && self.popup.is_some() && std::env::var_os("RF_INWINDOW_MENU").is_none();
         let cap = max_h.map(|mh| mh - if bordered { 2. } else { 0. });
         let scroll = level_scrolls(full, cap, self.fits.borrow().get(lv).copied());
-        let list_max = cap.unwrap_or(full) - 2. * m.pad_y - if quick { quick_h(&m) } else { 0. };
+        let list_max = cap.unwrap_or(full) - 2. * m.pad_y - head - if quick { quick_h(&m) } else { 0. };
         let handle = self.scroll_of(lv);
         let mut list =
             v_flex().id(("menu-list", lv)).relative().when(scroll, |d| d.max_h(px(list_max)).overflow_y_scroll().track_scroll(&handle));
@@ -2019,6 +2279,7 @@ impl MenuView {
             .w_full()
             .px(px(m.pad_x))
             .py(px(m.pad_y))
+            .when(head > 0., |d| d.children(self.header.as_ref().map(|h| self.render_header(h, p, cx))))
             .when(quick, |d| d.child(self.render_quick(p, cx)))
             .child(body)
             .into_any_element()
@@ -2181,6 +2442,16 @@ mod tests {
         let mut v: Vec<Item> = (0..n).map(|i| Item::action(format!("row {i}"), MenuIcon::None, |_, _| {})).collect();
         v.extend((0..seps).map(|_| Item::Separator));
         v
+    }
+
+    #[test]
+    fn shortcuts_are_key_caps_and_other_hints_are_not() {
+        for k in ["Ctrl+C", "Ctrl+Shift+C", "F5", "F12", "Del", "Alt+Enter", "Enter"] {
+            assert!(super::is_keys(k), "{k}");
+        }
+        for k in ["3 items", "Files", "F", "Ctrl", "Main display", ""] {
+            assert!(!super::is_keys(k), "{k}");
+        }
     }
 
     #[test]

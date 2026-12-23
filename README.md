@@ -54,6 +54,16 @@ Moon Explorer can open folders for Windows: Win+E, folders on the desktop and ot
 this on at its first start, unless another file manager already opens folders (then Home › Quick setup offers it). The switch is in
 Settings, and turning it off or uninstalling gives Windows its own handling back.
 
+## The right-click menu
+
+The menu starts with what was clicked (picture, name, type, size), then a row of tiles for cut, copy, rename, delete and so on, then the
+commands. Its settings are one click away, behind the small button at the top.
+
+On Windows it can also come up **outside Moon Explorer**: in File Explorer's windows and on the desktop, in place of Windows' own menu
+(Settings › Context menu › "Moon menu in File Explorer and on the desktop", off at first). Shift or Ctrl with the right click always
+gives Windows' own menu. It works while Moon Explorer runs, in the background too. Items without a path (This PC, the Recycle Bin),
+Explorer's Home page and windows that run as administrator keep Windows' menu.
+
 ## macOS
 
 The Mac app is rustyfiles' AppKit app over the same Rust core, in the Moon look: tabs, dual pane, every view, Quick Look on

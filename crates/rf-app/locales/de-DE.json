@@ -3558,7 +3558,6 @@
  "b2e260bb": "Verschieben auf demselben Laufwerk: 10.000 Dateien",
  "a9450c8d": "Wird vorbereitet:",
  "fcbfb4a3": "Smart App Control ist aktiv: Downloads in Browsern können blockiert werden, bis Moon Explorer signiert ist.",
- "c6caaf4e": "Smart App Control ist aktiv: Solange „Moon Explorer in Öffnen- und Speichern-Dialogen“ aktiviert ist, können Downloads in Browsern blockiert werden (bis Moon Explorer signiert ist).",
  "82c7a12d": "Automatisch ausblenden ist aus: Diese Einstellung wirkt nur, wenn „Dock automatisch ausblenden“ aktiviert ist.",
  "4762ce00": "Moon Explorer beim Anmelden öffnen",
  "ea17ce07": "Verschlüsselte Archivpasswörter für diese Sitzung merken",
@@ -3581,5 +3580,11 @@
  "5d153963": "Wird aktualisiert…",
  "d84cfd99": "Aktualisiert",
  "2c85a867": "Sehr klein, aber langsam; unter Linux verbreitet.",
- "7c4d1a01": "Lässt sich auch auf alten Linux- und macOS-Systemen öffnen."
+ "7c4d1a01": "Lässt sich auch auf alten Linux- und macOS-Systemen öffnen.",
+ "05c7ed2f": "Smart App Control ist aktiv: Solange „Moon Explorer in Öffnen- und Speichern-Dialogen“ aktiviert ist, können Downloads in Browsern blockiert werden (bis Moon Explorer signiert ist).",
+ "f4d67381": "Moon-Menü im Datei-Explorer und auf dem Desktop",
+ "80118e73": "Ein Rechtsklick im Datei-Explorer von Windows und auf dem Desktop öffnet das Menü von Moon Explorer. Mit gedrückter Umschalt- oder Strg-Taste kommt das eigene Menü von Windows. Das geht, solange Moon Explorer läuft; lassen Sie es dafür im Hintergrund laufen.",
+ "d35f3c6d": "Angaben zum Element oben im Menü",
+ "a1431b89": "Das Menü beginnt mit Bild, Name, Typ und Größe des angeklickten Elements.",
+ "b4baa232": "Zu Favoriten hinzufügen"
 }

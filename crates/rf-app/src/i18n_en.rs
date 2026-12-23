@@ -3614,4 +3614,10 @@ pub const EN: &[(&str, &str)] = &[
     ("Başlat panelinin ya da Dock menüsünün güç menüsünde Yeniden başlat ya da Kapat seçilince onay adımı atlanır", "Skip the confirmation step when choosing Restart or Shut down in the power menu of the Start panel or Dock menu"),
     ("Çok küçük ama yavaştır; Linux'ta yaygındır.", "Very small but slow; common on Linux."),
     ("Eski Linux ve macOS sistemlerinde de açılır.", "Opens on old Linux and macOS systems too."),
+    // The Moon menu: what it is about at its top, and the menu in File Explorer and on the desktop
+    ("Dosya Gezgini'nde ve masaüstünde Moon menüsü", "Moon menu in File Explorer and on the desktop"),
+    ("Windows'un Dosya Gezgini'nde ve masaüstünde sağ tık Moon Explorer'ın menüsünü açar. Shift ya da Ctrl basılıyken Windows'un kendi menüsü gelir. Moon Explorer çalışırken geçerlidir; bunun için arka planda çalışmayı açık tutun.", "A right-click in Windows' File Explorer and on the desktop opens Moon Explorer's menu. With Shift or Ctrl held, Windows' own menu comes. Works while Moon Explorer is running, so keep it running in the background."),
+    ("Menünün üstünde öğe bilgisi", "Item details at the top of the menu"),
+    ("Menü, tıklanan öğenin resmi, adı, türü ve boyutuyla başlar.", "The menu starts with the picture, name, type and size of the clicked item."),
+    ("Sık kullanılanlara ekle", "Add to favorites"),
 ];

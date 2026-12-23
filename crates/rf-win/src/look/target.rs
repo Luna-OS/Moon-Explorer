@@ -107,14 +107,18 @@ fn desktop_browser(windows: &IShellWindows) -> Option<IShellBrowser> {
 
 /// Explorer penceresinde ya da masaüstünde seçili ilk öğenin yolu. Çağıran iş parçacığı COM başlatmış olmalı.
 pub fn selected_path(kind: TargetKind, hwnd: isize) -> Option<PathBuf> {
+    first_selected(&shell_view(kind, hwnd)?)
+}
+
+/// The view an Explorer window (its active tab) or the desktop shows. COM must be started on the calling thread.
+pub(crate) fn shell_view(kind: TargetKind, hwnd: isize) -> Option<windows::Win32::UI::Shell::IShellView> {
     let windows: IShellWindows = unsafe { CoCreateInstance(&ShellWindows, None, CLSCTX_ALL) }.ok()?;
     let browser = match kind {
         TargetKind::Explorer => explorer_browser(&windows, HWND(hwnd as *mut _))?,
         TargetKind::Desktop => desktop_browser(&windows)?,
         _ => return None,
     };
-    let view = unsafe { browser.QueryActiveShellView() }.ok()?;
-    first_selected(&view)
+    unsafe { browser.QueryActiveShellView() }.ok()
 }
 
 /// The folder an Explorer window shows (a file-system folder only) and the item selected in it (issue 37). COM must be started
