@@ -378,7 +378,7 @@ enum Hit {
     Item(IUIAutomationElement),
     /// An item, by its number in the view.
     Row(i32),
-    Empty(Option<IUIAutomationElement>),
+    Empty,
     Other,
 }
 
@@ -394,7 +394,7 @@ fn hit_at(automation: &IUIAutomation, list: HWND, pt: POINT, count: i32) -> anyh
     if class_of(list) == "SysListView32"
         && let Some(n) = list_view_hit(list, pt)
     {
-        return Ok(if n > 0 { Hit::Row(n - 1) } else { Hit::Empty(None) });
+        return Ok(if n > 0 { Hit::Row(n - 1) } else { Hit::Empty });
     }
     let seen = under_pointer(automation, list, pt);
     match seen {
@@ -426,7 +426,7 @@ fn under_pointer(automation: &IUIAutomation, list: HWND, pt: POINT) -> anyhow::R
     let place = if pid == process_of(list) { place_of(&types) } else { Place::Unknown };
     Ok(match place {
         Place::Item(i) => Hit::Item(around.swap_remove(i)),
-        Place::Empty(i) => Hit::Empty(Some(around.swap_remove(i))),
+        Place::Empty(_) => Hit::Empty,
         Place::Other | Place::Unknown => {
             let class = unsafe { around[0].CurrentClassName() }.map(|c| c.to_string()).unwrap_or_default();
             anyhow::bail!("the screen's point belongs to process {pid}, class {class:?}, types {types:?}; the list to process {}", process_of(list))
@@ -465,7 +465,7 @@ fn in_the_list(automation: &IUIAutomation, list: HWND, pt: POINT, count: i32) ->
     }
     // (a list that tells of none of its items cannot say that a place is empty)
     anyhow::ensure!(items > 0 || count == 0, "the list tells of none of its {count} items");
-    Ok(item.map_or(Hit::Empty(Some(root)), Hit::Item))
+    Ok(item.map_or(Hit::Empty, Hit::Item))
 }
 
 /// The number of the item a list view has at `pt` (from 1), 0 for its empty area.
@@ -485,9 +485,9 @@ fn read_click(at: (i32, i32)) -> anyhow::Result<Clicked> {
     let shell = view.shell()?;
     let folder_view: IFolderView2 = shell.cast()?;
     let hit = hit_at(&automation, list, pt, unsafe { folder_view.ItemCount(SVGIO_ALLVIEW) }?)?;
-    // The window comes to the front first, as with a click of Explorer's own. Were it brought there by the focus set below, a moment
-    // after the menu opened, the menu would lose the front and close at once.
-    let in_front = view.bring_forward();
+    // The window comes to the front first, as with a click of Explorer's own. (UI Automation's SetFocus is not asked for: it brought the
+    // window there a moment after the menu opened, which lost the front by it and closed at once.)
+    view.bring_forward();
     let on_item = matches!(hit, Hit::Item(_) | Hit::Row(_));
     match hit {
         // an item of the selection keeps the selection, any other becomes it
@@ -495,9 +495,6 @@ fn read_click(at: (i32, i32)) -> anyhow::Result<Clicked> {
             let pattern: IUIAutomationSelectionItemPattern = unsafe { item.GetCurrentPatternAs(UIA_SelectionItemPatternId) }?;
             if !unsafe { pattern.CurrentIsSelected() }?.as_bool() {
                 unsafe { pattern.Select() }?;
-            }
-            if in_front {
-                let _ = unsafe { item.SetFocus() };
             }
         }
         Hit::Row(n) => {
@@ -508,12 +505,7 @@ fn read_click(at: (i32, i32)) -> anyhow::Result<Clicked> {
                 unsafe { folder_view.SelectItem(n, (SVSI_SELECT.0 | SVSI_DESELECTOTHERS.0 | SVSI_FOCUSED.0) as u32) }?;
             }
         }
-        Hit::Empty(list) => {
-            unsafe { shell.SelectItem(std::ptr::null(), SVSI_DESELECTOTHERS.0 as u32) }?;
-            if in_front && let Some(list) = list {
-                let _ = unsafe { list.SetFocus() };
-            }
-        }
+        Hit::Empty => unsafe { shell.SelectItem(std::ptr::null(), SVSI_DESELECTOTHERS.0 as u32) }?,
         Hit::Other => anyhow::bail!("on a header or a scroll bar"),
     }
     let folder = folder_of(&shell).or_else(|| view.desktop.then(desktop_folder).flatten()).ok_or_else(|| anyhow::anyhow!("no folder on the disk"))?;
@@ -758,7 +750,7 @@ mod tests {
             let name = |h: anyhow::Result<Hit>| match h {
                 Ok(Hit::Item(e)) => format!("item {:?}", unsafe { e.CurrentName() }.map(|n| n.to_string())),
                 Ok(Hit::Row(n)) => format!("row {n}"),
-                Ok(Hit::Empty(_)) => "empty".into(),
+                Ok(Hit::Empty) => "empty".into(),
                 Ok(Hit::Other) => "other".into(),
                 Err(e) => format!("error: {e:#}"),
             };

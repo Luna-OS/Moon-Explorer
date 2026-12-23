@@ -76,6 +76,16 @@ jobs:
         with:
           name: moon-explorer-x64
           path: build
+      # the copy to try on a PC: download it, extract it, start "Start Moon Explorer Test.cmd"
+      - name: Test copy
+        shell: powershell
+        run: scripts/test-copy.ps1 -Build build/target/release -Dest test-copy
+      - uses: actions/upload-artifact@v4
+        with:
+          name: moon-explorer-test-x64
+          path: test-copy
+          # (the .portable file)
+          include-hidden-files: true
       - name: Right-click in Explorer and on the desktop
         shell: powershell
         run: scripts/try-outside-menu.ps1 -Build build/target/release -Out outside-menu

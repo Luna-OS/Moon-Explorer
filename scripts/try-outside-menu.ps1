@@ -61,11 +61,7 @@ function Element($root, $name) {
 # the build as a portable copy of its own
 $root = Join-Path $env:TEMP "moon-outside"
 Remove-Item -Recurse -Force $root -ErrorAction SilentlyContinue
-New-Item -ItemType Directory -Force "$root\current", "$root\data" | Out-Null
-Copy-Item -Recurse "$Build\*" "$root\current"
-Set-Content "$root\.portable" ""
-Set-Content "$root\data\log-filter.txt" "info"
-Set-Content "$root\data\settings.toml" "auto_update = false`nrun_in_background = true`nbackground_offered = true`ndirectlook_enabled = false`nsearch_index = false`nname_index = false`nstar_asked = true`ntips_off = true`n[menu]`noutside = true"
+& "$PSScriptRoot\test-copy.ps1" -Build $Build -Dest $root
 
 $demo = "C:\moon-demo"
 New-Item -ItemType Directory -Force "$demo\Folder" | Out-Null
@@ -134,6 +130,7 @@ foreach ($t in @(@("explorer", ([int]($r.X + 40)), ([int]($r.Y + $r.Height / 2))
     [W]::RightClick($x, $y); Start-Sleep 2; [System.Windows.Forms.SendKeys]::SendWait("c"); Start-Sleep 2
     $got = @([System.Windows.Forms.Clipboard]::GetFileDropList())
     "$name, copy: $($got -join ' ; ')"
+    "  formats: $(@([System.Windows.Forms.Clipboard]::GetDataObject().GetFormats()) -join ', ')"
     if ($got -notcontains $file) { $failed += "$name copy" }
     [W]::RightClick($x, $y); Start-Sleep 2; [System.Windows.Forms.SendKeys]::SendWait("m"); Start-Sleep 2
     Shot "$name-rename"

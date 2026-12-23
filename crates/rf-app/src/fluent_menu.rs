@@ -393,9 +393,13 @@ struct HostState {
     outside: Option<Outside>,
 }
 
+/// How long after a menu over another program's window opened that window may still come to the front because of the click.
+const OUTSIDE_SETTLES: Duration = Duration::from_millis(700);
+
 /// A menu over another program's window: `main` is a window nobody sees, so it is never activated and goes with the menu.
 #[derive(Clone)]
 pub struct Outside {
+    pub opened: Instant,
     /// The menu was closed with Esc: the keyboard goes back to the window under it.
     pub give_back: Rc<dyn Fn(&mut App)>,
     /// The menu is gone, its command (if one was chosen) started: the window that carried it is not needed any more.
@@ -1058,6 +1062,17 @@ impl LevelView {
                     let ours: Vec<AnyWindowHandle> = h.wins.borrow().iter().map(|w| w.0).collect();
                     let active = cx.active_window();
                     if active.is_none_or(|a| !ours.contains(&a)) {
+                        // Over another program's window: that window may still be coming to the front from the click itself. The menu
+                        // takes the front back then; a click elsewhere puts it away all the same (`watch_orphan`).
+                        if h.outside.as_ref().is_some_and(|o| o.opened.elapsed() < OUTSIDE_SETTLES)
+                            && !rf_win::dock::panel::any_button_down()
+                            && let Some(w) = ours.last()
+                        {
+                            let hwnd = w.update(cx, |_, window, _| crate::look::window::hwnd_of(window)).unwrap_or(0);
+                            log::info!("outside menu: takes the front back");
+                            cx.spawn(async move |_| rf_win::window::bring_to_front_quietly(hwnd)).detach();
+                            return;
+                        }
                         let _ = h.main.update(cx, |_, window, cx| close_inner(false, window, cx));
                     }
                 });

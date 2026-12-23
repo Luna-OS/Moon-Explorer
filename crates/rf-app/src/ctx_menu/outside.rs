@@ -103,6 +103,29 @@ fn verb(view: View, verb: &'static str) -> impl Fn(&mut Window, &mut App) + 'sta
     on_view(view, verb, move |v| v.verb(Some(verb)))
 }
 
+/// Cut or copy: Explorer's own, which also greys what is cut; when nothing arrives on the clipboard, ours.
+fn to_clipboard(view: View, items: Vec<PathBuf>, kind: Transfer) -> impl Fn(&mut Window, &mut App) + 'static {
+    let name = if matches!(kind, Transfer::Move) { "cut" } else { "copy" };
+    on_view(view, name, move |v| {
+        let before = rf_win::clipboard::sequence();
+        let said = v.verb(Some(name));
+        for _ in 0..8 {
+            if rf_win::clipboard::sequence() != before {
+                return Ok(());
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        log::info!("outside menu, {name}: Explorer put nothing on the clipboard ({said:?})");
+        let items = items.clone();
+        rf_win::sta::run_clipboard(move |owner| {
+            if let Err(e) = rf_win::clipboard::set_files(owner, &items, kind) {
+                log::warn!("outside menu, {name}: {e:#}");
+            }
+        });
+        Ok(())
+    })
+}
+
 /// Runs a verb of the shell on `target` (not through Explorer's view).
 fn shell_verb(target: ShellTarget, verb: &'static str) -> impl Fn(&mut Window, &mut App) + 'static {
     move |_, _| {
@@ -158,6 +181,7 @@ fn open(seen: Seen, cx: &mut App) -> bool {
     let picture = picture.as_ref().and_then(crate::image_cache::to_render_image);
     let header = menu_header_of(facts, picture, background || single_dir, click.items.first().map(|p| p.as_path()));
     let outside = Outside {
+        opened: std::time::Instant::now(),
         give_back: Rc::new(move |cx| cx.background_spawn(async move { view.focus() }).detach()),
         done: Rc::new(move |cx| {
             let wait = sharing.get().then_some(Duration::from_secs(180));
@@ -203,8 +227,8 @@ fn item_rows(click: &Clicked, single_dir: bool, can_paste: bool, sharing: &Rc<Ce
 
     let (share_items, share_flag) = (items.clone(), sharing.clone());
     let mut quick = vec![
-        Quick::new(L::Scissors, t!("Kes  (Ctrl+X)"), true, verb(view, "cut")).key('t'),
-        Quick::new(L::Copy, t!("Kopyala  (Ctrl+C)"), true, verb(view, "copy")).key('c'),
+        Quick::new(L::Scissors, t!("Kes  (Ctrl+X)"), true, to_clipboard(view, items.clone(), Transfer::Move)).key('t'),
+        Quick::new(L::Copy, t!("Kopyala  (Ctrl+C)"), true, to_clipboard(view, items.clone(), Transfer::Copy)).key('c'),
         Quick::new(L::TextCursorInput, t!("Yeniden adlandır  (F2)"), true, on_view(view, "rename", |v| v.rename())).key('m'),
         Quick::new(L::Share2, t!("Paylaş"), !single_dir, move |window, cx| {
             share_flag.set(true);
