@@ -78,6 +78,8 @@ Shot "0-started"
 foreach ($w in [W]::All("", $app.Id)) { [void][W]::PostMessageW([IntPtr][long]$w.Split("|")[0], 0x10, [IntPtr]::Zero, [IntPtr]::Zero) }
 Start-Sleep 3
 "still running: $(-not $app.HasExited)"
+# (the runner's Windows complains about its paging file on some starts, in a window in the middle of the desktop, where the clicks go)
+Get-Process SystemPropertiesPerformance -ErrorAction SilentlyContinue | ForEach-Object { "put away: $($_.ProcessName)"; Stop-Process -Id $_.Id -Force }
 
 $failed = @()
 # a dialog on the screen that nobody asked for: whose it is and what it says
@@ -189,5 +191,5 @@ foreach ($t in @(@("explorer", ([int]($r.X + 40)), ([int]($r.Y + $r.Height / 2))
 Copy-Item "$root\data\moon-explorer.log" $Out -ErrorAction SilentlyContinue
 "---- log"; Get-Content "$root\data\moon-explorer.log" -ErrorAction SilentlyContinue | Select-Object -Last 80
 Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue
-if ($failed) { Write-Host "no menu of ours: $($failed -join ', ')"; exit 1 }
-"the menu opened every time"
+if ($failed) { Write-Host "failed: $($failed -join ', ')"; exit 1 }
+"the menu opened every time, and its commands worked"
