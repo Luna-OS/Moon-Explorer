@@ -80,7 +80,8 @@ jobs:
   # The macOS app, packed with Velopack on a Mac (channel osx): its update packages, releases.osx.json, the portable zip and the
   # disk image moon-explorer-mac.dmg. Ad-hoc signed: no Developer ID here. The release job adds them to the release.
   mac:
-    runs-on: macos-26
+    # (Intel: the Apple silicon runners were out of capacity for hours; either builds the app for both)
+    runs-on: macos-26-intel
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable

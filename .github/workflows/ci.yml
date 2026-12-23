@@ -108,7 +108,8 @@ jobs:
   mac:
     # The macOS app (macos/, crates/rf-mac): the Rust core's tests, then the app built and packed as the release does it, for Apple
     # silicon and Intel in one (ad-hoc signed: no Developer ID here)
-    runs-on: macos-26
+    # (Intel: the Apple silicon runners were out of capacity for hours; either builds the app for both)
+    runs-on: macos-26-intel
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
