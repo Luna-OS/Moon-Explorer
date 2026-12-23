@@ -138,6 +138,37 @@ foreach ($t in @(@("explorer", ([int]($r.X + 40)), ([int]($r.Y + $r.Height / 2))
     $now = @(Get-ChildItem (Split-Path $file) | ForEach-Object Name)
     "$name, rename: $($now -join ' ; ')"
     if (-not ($now -like "Renamed*")) { $failed += "$name rename" }
+    $file = Join-Path (Split-Path $file) "Renamed.txt"
+    [System.Windows.Forms.Clipboard]::Clear()
+    [W]::RightClick($x, $y); Start-Sleep 2; [System.Windows.Forms.SendKeys]::SendWait("t"); Start-Sleep 2
+    $got = @([System.Windows.Forms.Clipboard]::GetFileDropList())
+    $effect = [System.Windows.Forms.Clipboard]::GetDataObject().GetData("Preferred DropEffect")
+    $effect = if ($effect) { $effect.ReadByte() } else { 0 }
+    "$name, cut: $($got -join ' ; ') (effect $effect)"
+    if ($got -notcontains $file -or -not ($effect -band 2)) { $failed += "$name cut" }
+    [System.Windows.Forms.Clipboard]::Clear()
+    $before = [W]::All("#32770", 0)
+    [W]::RightClick($x, $y); Start-Sleep 2; [System.Windows.Forms.SendKeys]::SendWait("r"); Start-Sleep 3
+    Shot "$name-properties"
+    $sheet = @([W]::All("#32770", 0) | Where-Object { $_ -notin $before })
+    "$name, properties: $($sheet -join ' ; ')"
+    if (-not $sheet) { $failed += "$name properties" }
+    foreach ($w in $sheet) { [void][W]::PostMessageW([IntPtr][long]$w.Split("|")[0], 0x10, [IntPtr]::Zero, [IntPtr]::Zero) }
+    Start-Sleep 1
+    [W]::RightClick($x, $y); Start-Sleep 2; [System.Windows.Forms.SendKeys]::SendWait("d"); Start-Sleep 3
+    Shot "$name-delete"
+    $bin = @((New-Object -ComObject Shell.Application).Namespace(10).Items() | ForEach-Object { $_.ExtendedProperty("System.Recycle.DeletedFrom") })
+    "$name, delete: there still $(Test-Path $file), the Recycle Bin has from: $($bin -join ' ; ')"
+    if ((Test-Path $file) -or $bin -notcontains (Split-Path $file)) { $failed += "$name delete" }
+    # New > Folder, whose name is then open for editing
+    [W]::RightClick(600, 420); Start-Sleep 3; [System.Windows.Forms.SendKeys]::SendWait("w"); Start-Sleep 2
+    Shot "$name-new"
+    [System.Windows.Forms.SendKeys]::SendWait("f"); Start-Sleep 3
+    [System.Windows.Forms.SendKeys]::SendWait("Made here{ENTER}"); Start-Sleep 2
+    Shot "$name-new-made"
+    $now = @(Get-ChildItem (Split-Path $file) | ForEach-Object Name)
+    "$name, new folder: $($now -join ' ; ')"
+    if ($now -notcontains "Made here") { $failed += "$name new folder" }
     $before = [W]::All("", $app.Id)
     [W]::RightClick(600, 420); Start-Sleep 2
     $open = @([W]::All("", $app.Id) | Where-Object { $_ -notin $before })
