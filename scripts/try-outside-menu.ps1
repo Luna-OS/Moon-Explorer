@@ -1,7 +1,7 @@
 # Tries the menu outside Moon Explorer (crates/rf-win/src/outside_menu.rs) on a real Windows desktop: starts a build as a portable copy with the
 # menu on, right-clicks a file in File Explorer, its empty area, and the desktop, and looks whether a window of ours opened there: once as it
 # is, once under an unseen window over the whole screen, as graphics drivers and chats lay one. Pictures and the program's log go to -Out. Moves the mouse: for the CI's runner, not for a PC in use.
-param([Parameter(Mandatory)][string]$Build, [string]$Out = "outside-menu", [scriptblock]$Probe)
+param([Parameter(Mandatory)][string]$Build, [string]$Out = "outside-menu")
 $ErrorActionPreference = "Stop"
 New-Item -ItemType Directory -Force $Out | Out-Null
 $Out = (Resolve-Path $Out).Path
@@ -42,6 +42,7 @@ public static class W {
   public static void Cover() { var t = new System.Threading.Thread(() => { var f = new Overlay { FormBorderStyle = System.Windows.Forms.FormBorderStyle.None, ShowInTaskbar = false, Opacity = 0.01,
       StartPosition = System.Windows.Forms.FormStartPosition.Manual, Bounds = System.Windows.Forms.SystemInformation.VirtualScreen, Text = "overlay" };
     System.Windows.Forms.Application.Run(f); }); t.SetApartmentState(System.Threading.ApartmentState.STA); t.IsBackground = true; t.Start(); }
+  public static void LeftClick(int x, int y) { SetCursorPos(x, y); System.Threading.Thread.Sleep(200); mouse_event(2, 0, 0, 0, UIntPtr.Zero); System.Threading.Thread.Sleep(60); mouse_event(4, 0, 0, 0, UIntPtr.Zero); }
   public static void RightClick(int x, int y) { SetCursorPos(x, y); System.Threading.Thread.Sleep(300); mouse_event(8, 0, 0, 0, UIntPtr.Zero); System.Threading.Thread.Sleep(60); mouse_event(16, 0, 0, 0, UIntPtr.Zero); }
 }
 "@
@@ -119,7 +120,35 @@ foreach ($round in "plain", "covered") {
     Try-Click "$round-3-desktop-shortcut" 38 130
     Try-Click "$round-4-desktop-empty" 600 420
 }
-if ($Probe) { & $Probe $h }
+# the commands, by their access keys, in Explorer and on the desktop (its last icon of the first column is Desk.txt)
+[void][W]::ShowWindow($h, 9)
+Start-Sleep 2
+$desk = [Environment]::GetFolderPath("Desktop")
+$e = Element ([System.Windows.Automation.AutomationElement]::FromHandle($h)) "Notes.txt"
+if (-not $e) { $e = Element ([System.Windows.Automation.AutomationElement]::FromHandle($h)) "Notes" }
+$r = $e.Current.BoundingRectangle
+foreach ($t in @(@("explorer", ([int]($r.X + 40)), ([int]($r.Y + $r.Height / 2)), "$demo\Notes.txt"), @("desktop", 38, 522, "$desk\Desk.txt"))) {
+    $name, $x, $y, $file = $t
+    if ($name -eq "desktop") { (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep 3 }
+    [System.Windows.Forms.Clipboard]::Clear()
+    [W]::RightClick($x, $y); Start-Sleep 2; [System.Windows.Forms.SendKeys]::SendWait("c"); Start-Sleep 2
+    $got = @([System.Windows.Forms.Clipboard]::GetFileDropList())
+    "$name, copy: $($got -join ' ; ')"
+    if ($got -notcontains $file) { $failed += "$name copy" }
+    [W]::RightClick($x, $y); Start-Sleep 2; [System.Windows.Forms.SendKeys]::SendWait("m"); Start-Sleep 2
+    Shot "$name-rename"
+    [System.Windows.Forms.SendKeys]::SendWait("Renamed{ENTER}"); Start-Sleep 2
+    $now = @(Get-ChildItem (Split-Path $file) | ForEach-Object Name)
+    "$name, rename: $($now -join ' ; ')"
+    if (-not ($now -like "Renamed*")) { $failed += "$name rename" }
+    $before = [W]::All("", $app.Id)
+    [W]::RightClick(600, 420); Start-Sleep 2
+    $open = @([W]::All("", $app.Id) | Where-Object { $_ -notin $before })
+    [W]::LeftClick(560, 300); Start-Sleep 2
+    $left = @([W]::All("", $app.Id) | Where-Object { $_ -notin $before })
+    "$name, click elsewhere: open $($open.Count), left $($left.Count)"
+    if (-not $open -or $left) { $failed += "$name click elsewhere" }
+}
 Copy-Item "$root\data\moon-explorer.log" $Out -ErrorAction SilentlyContinue
 "---- log"; Get-Content "$root\data\moon-explorer.log" -ErrorAction SilentlyContinue | Select-Object -Last 80
 Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue

@@ -9,7 +9,8 @@
 //!
 //! OVERLAYS. A program can lay an unseen window over the whole screen that lets the mouse through (the graphics driver's, a chat's). The
 //! click goes past it, but UI Automation names that window as what is under the pointer. So an answer from another process than the
-//! list's is not taken, and the list itself is asked what it has there ([`in_the_list`]).
+//! list's is not taken, and the list itself is asked what it has there ([`in_the_list`]). The desktop's icons are always asked of their
+//! list view: on one PC UI Automation knew nothing at any point of a desktop (the log said "not on an item or the empty area").
 //!
 //! NO RIGHT CLICK IS LOST. Whatever is not ours is played back to Explorer: a drag with the right button (the press, as soon as the
 //! pointer moves), a column header, a scroll bar, an item without a path (This PC, the Recycle Bin), or anything that could not be
@@ -22,7 +23,7 @@ use std::thread::JoinHandle;
 
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, PROPERTYKEY, WPARAM};
 use windows::Win32::System::Com::{CLSCTX_ALL, CoCreateInstance, CoTaskMemFree, IDataObject};
-use windows::Win32::System::Threading::GetCurrentThreadId;
+use windows::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
 use windows::Win32::System::Variant::{VARIANT, VT_I4};
 use windows::Win32::UI::Accessibility::{
     AccessibleObjectFromWindow, CUIAutomation, IAccessible, IUIAutomation, IUIAutomationElement, IUIAutomationSelectionItemPattern, TreeScope_Descendants,
@@ -36,12 +37,12 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
 };
 use windows::Win32::UI::Shell::{
     FOLDERVIEWMODE, FVM_DETAILS, FVM_ICON, FVM_LIST, FVM_TILE, IFolderView2, IPersistFolder2, IShellItemArray, IShellView, SHCreateShellItemArrayFromDataObject,
-    ILFindLastID, SHGetNameFromIDList, SHParseDisplayName, SIGDN_FILESYSPATH, SORT_ASCENDING, SORT_DESCENDING, SORTCOLUMN, SVGIO_SELECTION, SVSI_DESELECTOTHERS,
+    ILFindLastID, SHGetNameFromIDList, SHParseDisplayName, SIGDN_FILESYSPATH, SORT_ASCENDING, SORT_DESCENDING, SORTCOLUMN, SVGIO_ALLVIEW, SVGIO_SELECTION, SVSI_DESELECTOTHERS,
     SVSI_EDIT, SVSI_ENSUREVISIBLE, SVSI_FOCUSED, SVSI_SELECT,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    CallNextHookEx, DispatchMessageW, GA_PARENT, GA_ROOT, GetAncestor, GetMessageW, GetSystemMetrics, GetWindowThreadProcessId, HHOOK, MSG, MSLLHOOKSTRUCT, OBJID_CLIENT, PM_NOREMOVE, PeekMessageW,
-    PostThreadMessageW, SM_CXDRAG, SM_CYDRAG, SM_SWAPBUTTON, SetCursorPos, SetWindowsHookExW, TranslateMessage, UnhookWindowsHookEx, WH_MOUSE_LL, WM_LBUTTONDOWN,
+    CallNextHookEx, DispatchMessageW, GA_PARENT, GA_ROOT, GetAncestor, GetForegroundWindow, GetMessageW, GetSystemMetrics, GetWindowThreadProcessId, HHOOK, MSG, MSLLHOOKSTRUCT, OBJID_CLIENT, PM_NOREMOVE, PeekMessageW,
+    PostThreadMessageW, SM_CXDRAG, SM_CYDRAG, SM_SWAPBUTTON, SetCursorPos, SetForegroundWindow, SetWindowsHookExW, TranslateMessage, UnhookWindowsHookEx, WH_MOUSE_LL, WM_LBUTTONDOWN,
     WM_MBUTTONDOWN, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_QUIT, WM_RBUTTONDOWN, WM_RBUTTONUP, WM_XBUTTONDOWN, WindowFromPoint,
 };
 use windows::core::{GUID, Interface, PCSTR};
@@ -341,6 +342,35 @@ impl View {
         let kind = if self.desktop { TargetKind::Desktop } else { TargetKind::Explorer };
         shell_view(kind, self.hwnd).ok_or_else(|| anyhow::anyhow!("no shell view"))
     }
+
+    /// Brings the window to the front and waits a moment until it is there; whether it is.
+    fn bring_forward(self) -> bool {
+        let front = || unsafe { GetForegroundWindow() }.0 as isize == self.hwnd;
+        if front() {
+            return true;
+        }
+        if self.desktop {
+            // (only the keyboard: the desktop's window must not be put over the others, not even for a moment)
+            unsafe {
+                let theirs = GetWindowThreadProcessId(GetForegroundWindow(), None);
+                let mine = GetCurrentThreadId();
+                let attached = theirs != 0 && theirs != mine && AttachThreadInput(mine, theirs, true).as_bool();
+                let _ = SetForegroundWindow(self.window());
+                if attached {
+                    let _ = AttachThreadInput(mine, theirs, false);
+                }
+            }
+        } else {
+            crate::window::bring_to_front_quietly(self.hwnd);
+        }
+        for _ in 0..20 {
+            if front() {
+                return true;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        false
+    }
 }
 
 /// What was found under the pointer.
@@ -358,13 +388,19 @@ fn process_of(h: HWND) -> u32 {
     pid
 }
 
-/// What is at `pt`, a point of the file list `list`.
-fn hit_at(automation: &IUIAutomation, list: HWND, pt: POINT) -> anyhow::Result<Hit> {
+/// What is at `pt`, a point of the file list `list` whose view shows `count` items.
+fn hit_at(automation: &IUIAutomation, list: HWND, pt: POINT, count: i32) -> anyhow::Result<Hit> {
+    // the desktop's icons are a plain list view, which answers this at once (0: the list, else an item's number from 1)
+    if class_of(list) == "SysListView32"
+        && let Some(n) = list_view_hit(list, pt)
+    {
+        return Ok(if n > 0 { Hit::Row(n - 1) } else { Hit::Empty(None) });
+    }
     let seen = under_pointer(automation, list, pt);
     match seen {
         Ok(hit) => Ok(hit),
         Err(why) => {
-            let hit = in_the_list(automation, list, pt);
+            let hit = in_the_list(automation, list, pt, count);
             // (what was in the way, for a report: the menu works all the same when the list answers)
             match &hit {
                 Ok(_) => log::info!("outside menu: the list itself was asked ({why:#})"),
@@ -391,23 +427,15 @@ fn under_pointer(automation: &IUIAutomation, list: HWND, pt: POINT) -> anyhow::R
     Ok(match place {
         Place::Item(i) => Hit::Item(around.swap_remove(i)),
         Place::Empty(i) => Hit::Empty(Some(around.swap_remove(i))),
-        Place::Other => Hit::Other,
-        Place::Unknown => {
+        Place::Other | Place::Unknown => {
             let class = unsafe { around[0].CurrentClassName() }.map(|c| c.to_string()).unwrap_or_default();
             anyhow::bail!("the screen's point belongs to process {pid}, class {class:?}, types {types:?}; the list to process {}", process_of(list))
         }
     })
 }
 
-/// What the list itself has at `pt`, whatever lies over it on the screen.
-fn in_the_list(automation: &IUIAutomation, list: HWND, pt: POINT) -> anyhow::Result<Hit> {
-    // the desktop's icons are a plain list view, which answers this at once (0: the list, else an item's number from 1)
-    if class_of(list) == "SysListView32"
-        && let Some(n) = list_view_hit(list, pt)
-    {
-        return Ok(if n > 0 { Hit::Row(n - 1) } else { Hit::Empty(None) });
-    }
-    // Explorer's list: the items it shows, by where they are
+/// What the list itself has at `pt`, whatever lies over it on the screen: the items it shows, by where they are.
+fn in_the_list(automation: &IUIAutomation, list: HWND, pt: POINT, count: i32) -> anyhow::Result<Hit> {
     let root = unsafe { automation.ElementFromHandle(list) }?;
     let kinds = [UIA_ListItemControlTypeId, UIA_DataItemControlTypeId, UIA_HeaderControlTypeId, UIA_HeaderItemControlTypeId, UIA_ScrollBarControlTypeId];
     let mut any = unsafe { automation.CreatePropertyCondition(UIA_ControlTypePropertyId, &VARIANT::from(kinds[0].0)) }?;
@@ -421,18 +449,22 @@ fn in_the_list(automation: &IUIAutomation, list: HWND, pt: POINT) -> anyhow::Res
         cache.AddProperty(UIA_ControlTypePropertyId)?;
     }
     let found = unsafe { root.FindAllBuildCache(TreeScope_Descendants, &any, &cache) }?;
-    let mut item = None;
+    let (mut item, mut items) = (None, 0);
     for i in 0..unsafe { found.Length() }? {
         let e = unsafe { found.GetElement(i) }?;
         let (rect, kind) = unsafe { (e.CachedBoundingRectangle()?, e.CachedControlType()?) };
+        let is_item = kind == UIA_ListItemControlTypeId || kind == UIA_DataItemControlTypeId;
+        items += is_item as i32;
         if pt.x < rect.left || pt.x >= rect.right || pt.y < rect.top || pt.y >= rect.bottom {
             continue;
         }
-        if kind != UIA_ListItemControlTypeId && kind != UIA_DataItemControlTypeId {
+        if !is_item {
             return Ok(Hit::Other);
         }
         item = Some(e);
     }
+    // (a list that tells of none of its items cannot say that a place is empty)
+    anyhow::ensure!(items > 0 || count == 0, "the list tells of none of its {count} items");
     Ok(item.map_or(Hit::Empty(Some(root)), Hit::Item))
 }
 
@@ -450,8 +482,12 @@ fn read_click(at: (i32, i32)) -> anyhow::Result<Clicked> {
     let root = unsafe { GetAncestor(list, GA_ROOT) };
     let view = View { desktop: matches!(class_of(root).as_str(), "Progman" | "WorkerW"), hwnd: root.0 as isize };
     let automation: IUIAutomation = unsafe { CoCreateInstance(&CUIAutomation, None, CLSCTX_ALL) }?;
-    let hit = hit_at(&automation, list, pt)?;
     let shell = view.shell()?;
+    let folder_view: IFolderView2 = shell.cast()?;
+    let hit = hit_at(&automation, list, pt, unsafe { folder_view.ItemCount(SVGIO_ALLVIEW) }?)?;
+    // The window comes to the front first, as with a click of Explorer's own. Were it brought there by the focus set below, a moment
+    // after the menu opened, the menu would lose the front and close at once.
+    let in_front = view.bring_forward();
     let on_item = matches!(hit, Hit::Item(_) | Hit::Row(_));
     match hit {
         // an item of the selection keeps the selection, any other becomes it
@@ -460,20 +496,21 @@ fn read_click(at: (i32, i32)) -> anyhow::Result<Clicked> {
             if !unsafe { pattern.CurrentIsSelected() }?.as_bool() {
                 unsafe { pattern.Select() }?;
             }
-            let _ = unsafe { item.SetFocus() };
+            if in_front {
+                let _ = unsafe { item.SetFocus() };
+            }
         }
         Hit::Row(n) => {
-            let view: IFolderView2 = shell.cast()?;
-            let pidl = unsafe { view.Item(n) }?;
-            let state = unsafe { view.GetSelectionState(pidl) };
+            let pidl = unsafe { folder_view.Item(n) }?;
+            let state = unsafe { folder_view.GetSelectionState(pidl) };
             unsafe { CoTaskMemFree(Some(pidl as *const _)) };
             if state? & SVSI_SELECT.0 as u32 == 0 {
-                unsafe { view.SelectItem(n, (SVSI_SELECT.0 | SVSI_DESELECTOTHERS.0 | SVSI_FOCUSED.0) as u32) }?;
+                unsafe { folder_view.SelectItem(n, (SVSI_SELECT.0 | SVSI_DESELECTOTHERS.0 | SVSI_FOCUSED.0) as u32) }?;
             }
         }
         Hit::Empty(list) => {
             unsafe { shell.SelectItem(std::ptr::null(), SVSI_DESELECTOTHERS.0 as u32) }?;
-            if let Some(list) = list {
+            if in_front && let Some(list) = list {
                 let _ = unsafe { list.SetFocus() };
             }
         }
@@ -572,7 +609,7 @@ impl View {
         let view: IFolderView2 = self.shell()?.cast()?;
         let text = verb.map(std::ffi::CString::new).transpose()?;
         let verb = text.as_ref().map_or(PCSTR::null(), |t| PCSTR(t.as_ptr() as *const u8));
-        crate::window::bring_to_front_quietly(self.hwnd);
+        self.bring_forward();
         Ok(unsafe { view.InvokeVerbOnSelection(verb) }?)
     }
 
@@ -581,7 +618,7 @@ impl View {
         crate::shell::ensure_com();
         let view: IFolderView2 = self.shell()?.cast()?;
         // (the name's box needs the keyboard)
-        crate::window::bring_to_front_quietly(self.hwnd);
+        self.bring_forward();
         Ok(unsafe { view.DoRename() }?)
     }
 
@@ -591,7 +628,7 @@ impl View {
         crate::shell::ensure_com();
         let Ok(shell) = self.shell() else { return false };
         let name = crate::wide::wide(path);
-        crate::window::bring_to_front_quietly(self.hwnd);
+        self.bring_forward();
         for _ in 0..12 {
             std::thread::sleep(std::time::Duration::from_millis(80));
             let mut pidl = std::ptr::null_mut();
@@ -633,7 +670,7 @@ impl View {
 
     /// Gives the keyboard back to the window.
     pub fn focus(self) {
-        crate::window::bring_to_front_quietly(self.hwnd);
+        self.bring_forward();
     }
 
     pub fn window(self) -> HWND {
@@ -727,7 +764,8 @@ mod tests {
             };
             println!("{p}: chain {:?}", chain_at(pt));
             println!("  screen: {}", name(under_pointer(&automation, list, pt)));
-            println!("  list:   {}", name(in_the_list(&automation, list, pt)));
+            println!("  list:   {}", name(in_the_list(&automation, list, pt, 0)));
+            println!("  view:   {:?}", list_view_hit(list, pt));
             println!("  read:   {:?}", read_click(at).map(|c| (c.folder, c.items)));
         }
     }

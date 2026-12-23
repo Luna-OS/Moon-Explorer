@@ -798,6 +798,7 @@ fn close_inner(restore_window: bool, window: &mut Window, cx: &mut App) {
             let _ = w.update(cx, |_, window, _| window.remove_window());
         }
         if let Some(o) = &h.outside {
+            log::info!("outside menu: closed ({})", if restore_window { "put away" } else { "it lost the front, or a click elsewhere" });
             if restore_window && host(cx).is_none() {
                 (o.give_back)(cx);
             }
