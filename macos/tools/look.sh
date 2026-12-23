@@ -1,11 +1,11 @@
 #!/bin/bash
 # Pictures of the built app, to be looked at where nobody sits before the Mac (ci.yml keeps them): a folder with one file of many
 # kinds in it and a PDF in the preview pane, and Home.
-#   macos/tools/look.sh [out dir]        after macos/build.sh or macos/tools/release.sh
+#   [APP=an.app] macos/tools/look.sh [out dir]        after macos/build.sh or macos/tools/release.sh
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 OUT="${1:-macos/build/look}"
-BIN=macos/build/moon-explorer.app/Contents/MacOS/RustyFiles
+BIN="${APP:-macos/build/moon-explorer.app}/Contents/MacOS/RustyFiles"
 mkdir -p "$OUT"
 OUT="$(cd "$OUT" && pwd)"
 DEMO="$(mktemp -d)/Files"
@@ -36,8 +36,11 @@ done
 # a picture that does not come within a minute is a failure, not a job that hangs
 shot() {
     local name="$1"; shift
-    env RF_NOFERRY=1 RF_SNAPSHOT="$OUT/$name.png" RF_SNAPSHOT_DELAY=8 "$@" "$BIN" &
+    env RF_NOFERRY=1 RF_SNAPSHOT="$OUT/$name.png" RF_SNAPSHOT_DELAY=14 "$@" "$BIN" &
     local pid=$!
+    # (the app's own picture lacks what macOS draws outside the app's layers, a PDF's pages among it: the screen has it)
+    sleep 12
+    screencapture -x "$OUT/$name-screen.png" || true
     for _ in $(seq 60); do kill -0 "$pid" 2>/dev/null || break; sleep 1; done
     kill "$pid" 2>/dev/null || true
     [ -s "$OUT/$name.png" ] || { echo "no picture of $name" >&2; exit 1; }

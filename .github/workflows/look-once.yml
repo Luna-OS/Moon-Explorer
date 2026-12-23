@@ -1,0 +1,27 @@
+name: Look once
+on:
+  push:
+    branches: [claude/affectionate-ptolemy-9ds2a0]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  look:
+    runs-on: macos-26-intel
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: moon-explorer-mac
+          run-id: 51322414024
+          github-token: ${{ github.token }}
+          path: dmg
+      - run: |
+          hdiutil attach dmg/moon-explorer-mac.dmg -mountpoint /tmp/m -nobrowse
+          cp -R /tmp/m/*.app app.app
+          APP="$PWD/app.app" macos/tools/look.sh look
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: look
+          path: look
