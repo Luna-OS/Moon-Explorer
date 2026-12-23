@@ -322,7 +322,7 @@ final class PropertiesWindow: NSWindowController, NSWindowDelegate {
         ])
 
         // the icon and the name, renamed in place on Return
-        let icon = NSImageView(image: NSWorkspace.shared.icon(forFile: u.path))
+        let icon = NSImageView(image: FileIcons.icon(for: u))
         icon.imageScaling = .scaleProportionallyUpOrDown
         icon.widthAnchor.constraint(equalToConstant: 48).isActive = true
         icon.heightAnchor.constraint(equalToConstant: 48).isActive = true

@@ -94,6 +94,7 @@ mod i18n_en;
 mod folder_history;
 mod folder_view;
 mod icons;
+mod file_icons;
 mod icon_theme;
 mod keymap_editor;
 mod last_window;

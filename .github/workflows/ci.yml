@@ -130,6 +130,12 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: macos/tools/release.sh
+      - name: Take pictures of the app
+        run: macos/tools/look.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac-look
+          path: macos/build/look
       - uses: actions/upload-artifact@v4
         with:
           name: moon-explorer-mac

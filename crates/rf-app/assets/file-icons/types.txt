@@ -1,0 +1,47 @@
+# Made by tools/make_file_icons.py: which icon a file extension wears.
+text: txt log nfo asc text
+markdown: md markdown mdx rst adoc
+pdf: pdf xps oxps
+document: doc docx docm dot dotx odt ott rtf pages wpd wps udf
+spreadsheet: xls xlsx xlsm xlsb xlt xltx ods ots csv tsv numbers
+presentation: ppt pptx pptm pps ppsx pot potx odp otp key
+image: png jpg jpeg jpe jfif gif bmp webp tif tiff heic heif avif ico icns raw cr2 cr3 nef arw dng orf rw2 raf qoi jxl tga dds hdr exr
+vector: svg svgz ai eps ps cdr sketch fig xd afdesign
+design: psd psb afphoto xcf kra indd afpub clip
+video: mp4 mkv mov avi webm wmv m4v flv mpg mpeg 3gp ogv m2ts vob mts
+subtitles: srt vtt ass ssa sub
+audio: mp3 flac wav m4a ogg oga opus aac wma aiff aif alac mid midi amr
+archive: zip rar 7z tar gz tgz bz2 tbz tbz2 xz txz zst tzst lz lzma lz4 cab arj lzh z cpio br
+disk-image: iso img dmg vhd vhdx vmdk vdi qcow2 bin cue nrg toast
+package: deb rpm pkg msi msix appx apk ipa jar flatpak snap appinstaller crate whl gem nupkg vsix
+app: exe com appimage desktop app run scr
+code: asm s vb vbs r jl dart scala clj ex exs erl hs ml fs pl pm zig nim v sol cr d pas groovy gradle vue svelte astro ipynb cmake mk makefile dockerfile diff patch
+html: html htm xhtml mhtml shtml
+xml: xml xsl xslt xsd plist xaml rss kml gpx
+css: css scss sass less styl
+json: json jsonc json5 jsonl ndjson geojson webmanifest
+python: py pyw pyi pyx
+rust: rs
+javascript: js mjs cjs jsx
+typescript: ts tsx cts
+go: go
+c: c h m
+cpp: cpp cc cxx hpp hh hxx mm ino
+csharp: cs csx csproj sln
+java: java class
+kotlin: kt kts
+swift: swift
+php: php phtml
+ruby: rb erb gemspec
+lua: lua
+script: sh bash zsh fish ps1 psm1 bat cmd command awk
+config: ini cfg conf config yaml yml toml env properties reg inf editorconfig gitignore gitattributes lock rc theme
+database: sql db sqlite sqlite3 db3 mdb accdb dbf parquet
+font: ttf otf woff woff2 ttc eot fon
+ebook: epub mobi azw azw3 fb2 cbz cbr djvu chm
+certificate: pem crt cer der p12 pfx pub gpg pgp sig kdbx ovpn
+mail: eml msg mbox vcf
+calendar: ics ical
+model: stl obj fbx blend gltf glb 3mf step stp ply dae usdz dwg dxf
+link: url lnk webloc website torrent magnet
+system: dll sys so dylib a lib o ko drv ocx efi

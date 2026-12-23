@@ -24,6 +24,7 @@ pub mod platform;
 pub mod recent;
 pub mod search;
 mod stubs;
+pub mod pdf;
 mod thumbnails;
 
 pub use platform::*;

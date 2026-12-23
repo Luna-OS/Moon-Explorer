@@ -4175,33 +4175,7 @@ pub mod look {
         pub fn same_raw_aspect(_a: (u32, u32), _b: (u32, u32)) -> bool { true }
     }
 
-    pub mod pdf {
-        use std::path::Path;
-        use crate::thumbs::Bgra;
-
-        pub const MAX_WIDTH: u32 = 4096;
-
-        #[derive(Debug, PartialEq, Eq)]
-        pub enum PdfError { Password, Unreadable }
-        impl std::fmt::Display for PdfError {
-            fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-                f.write_str("PDF password error")
-            }
-        }
-        impl std::error::Error for PdfError {}
-
-        pub struct Pdf;
-        impl Pdf {
-            pub fn open(_path: &Path, _password: Option<&str>) -> anyhow::Result<Pdf> {
-                anyhow::bail!("PDF preview not implemented on Linux yet")
-            }
-            pub fn page_count(&self) -> u32 { 0 }
-            pub fn page_size(&self, _index: u32) -> anyhow::Result<(f32, f32)> { Ok((0.0, 0.0)) }
-            pub fn render(&self, _index: u32, _width: u32) -> anyhow::Result<Bgra> {
-                anyhow::bail!("PDF preview not implemented on Linux yet")
-            }
-        }
-    }
+    pub use crate::pdf;
 }
 
 pub mod memory {

@@ -1,14 +1,14 @@
 //! Pictures into a PDF on Linux: the Windows build's `convert_documents` (crates/rf-win/src/convert_documents.rs) with the
 //! pictures read by the `image` crate, upright as their EXIF asks, instead of Windows' decoders. The PDF itself is written by
-//! `rf_convert::PicturePdf`, as there, and nothing is ever replaced (`rf_convert::write_new`). The pages of a PDF into pictures
-//! need a PDF renderer, which this build does not have yet.
+//! `rf_convert::PicturePdf`, as there, and nothing is ever replaced (`rf_convert::write_new`). The pages of a PDF
+//! become pictures through our own renderer (`pdf`).
 //!
 //! Runs on a worker thread: decoding blocks.
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use rf_convert::{PictureFormat, PictureOptions};
+use rf_convert::{Picture, PictureFormat, PictureOptions};
 
 use crate::convert::Outcome;
 
@@ -107,19 +107,76 @@ pub fn pictures_to_pdfs(sources: &[PathBuf], options: &PictureOptions, cancel: &
     out
 }
 
-/// The pages of a PDF as pictures: not on Linux yet (it needs a PDF renderer).
+/// The most pixels wide a page is rendered for a picture, whatever the dots an inch asked for.
+const MAX_PAGE_WIDTH: u32 = crate::look::pdf::MAX_EXPORT_WIDTH;
+
+/// The most pixels in all one page picture has (100 million: 400 MB as RGBA while it is made). A bigger page or dpi is drawn smaller.
+const MAX_PAGE_PIXELS: u64 = 100_000_000;
+
+/// How wide a page of `w_dip` x `h_dip` (device-independent pixels, 96 to the inch) is drawn at `dpi` dots an inch: the size the dots
+/// ask for, brought down to [`MAX_PAGE_WIDTH`] and then until the picture has no more than [`MAX_PAGE_PIXELS`] pixels, so that a
+/// request for more than the machine can hold gives the biggest picture it can instead of none (issue 3407). Pure.
+fn page_width_for(w_dip: f32, h_dip: f32, dpi: u32) -> u32 {
+    let scale = dpi as f32 / 96.0;
+    let mut width = (w_dip * scale).round().clamp(16.0, MAX_PAGE_WIDTH as f32);
+    let height = (h_dip * (width / w_dip.max(1.0))).max(1.0);
+    let pixels = f64::from(width) * f64::from(height);
+    if pixels > MAX_PAGE_PIXELS as f64 {
+        width = (f64::from(width) * (MAX_PAGE_PIXELS as f64 / pixels).sqrt()).floor() as f32;
+    }
+    width.max(16.0) as u32
+}
+
+/// The pages of each PDF of `sources` as pictures of `format`, one file a page, next to the PDF (`name-01.png`, `name-02.png`…).
+/// `dpi` is the resolution the pages are drawn at (150 reads well on screen and in print); `options.max_side` can make them smaller
+/// still. A PDF with a password, or one that cannot be read, is an error for that file; the others go on.
 pub fn pdf_pages(
     sources: &[PathBuf],
-    _format: PictureFormat,
-    _options: &PictureOptions,
-    _dpi: u32,
-    _cancel: &AtomicBool,
-    _progress: &(dyn Fn(u32, u32, &str) + Sync),
+    format: PictureFormat,
+    options: &PictureOptions,
+    dpi: u32,
+    cancel: &AtomicBool,
+    progress: &(dyn Fn(u32, u32, &str) + Sync),
 ) -> Vec<PagesOutcome> {
-    sources
-        .iter()
-        .map(|s| PagesOutcome { source: s.clone(), result: Err(anyhow::anyhow!("PDF conversion is not implemented on Linux yet")) })
-        .collect()
+    // open every PDF first: the work is told in pages, and a file that cannot be opened is said at once
+    let mut opened: Vec<(PathBuf, anyhow::Result<crate::look::pdf::Pdf>)> = sources.iter().map(|s| (s.clone(), crate::look::pdf::Pdf::open(s, None))).collect();
+    let total: u32 = opened.iter().map(|(_, p)| p.as_ref().map_or(0, |p| p.page_count())).sum::<u32>().max(1);
+    let mut done = 0u32;
+    let mut out = Vec::new();
+    for (source, pdf) in opened.drain(..) {
+        if cancel.load(Ordering::Relaxed) {
+            break;
+        }
+        let name = source.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        let result = pdf.and_then(|pdf| {
+            let count = pdf.page_count();
+            anyhow::ensure!(count > 0, "the PDF has no pages");
+            let dir = source.parent().ok_or_else(|| anyhow::anyhow!("{} has no folder", source.display()))?;
+            let stem = source.file_stem().map(|s| s.to_string_lossy().into_owned()).filter(|s| !s.is_empty()).unwrap_or_else(|| "page".into());
+            let digits = count.to_string().len().max(2);
+            let mut made = Vec::new();
+            for i in 0..count {
+                if cancel.load(Ordering::Relaxed) {
+                    break;
+                }
+                let (w_dip, h_dip) = pdf.page_size(i)?;
+                let width = page_width_for(w_dip, h_dip, dpi);
+                let page = pdf.render_up_to(i, width, MAX_PAGE_WIDTH)?;
+                let mut rgba = page.data;
+                for px in rgba.chunks_exact_mut(4) {
+                    px.swap(0, 2);
+                }
+                let bytes = rf_convert::encode_picture(Picture { width: page.width, height: page.height, rgba: &rgba }, format, options)?;
+                drop(rgba);
+                made.push(rf_convert::write_new(dir, &format!("{stem}-{:0digits$}.{}", i + 1, format.ext()), &bytes)?);
+                done += 1;
+                progress(done, total, &name);
+            }
+            Ok(made)
+        });
+        out.push(PagesOutcome { source, result });
+    }
+    out
 }
 
 #[cfg(test)]
@@ -174,5 +231,20 @@ mod tests {
         assert!(made.is_none());
         assert_eq!(std::fs::read_dir(&d).unwrap().count(), 1);
         std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn the_pages_of_a_pdf_become_pictures() {
+        let d = crate::pdf::tests::scratch("pages");
+        let p = d.join("report.pdf");
+        crate::pdf::tests::tiny_pdf(&p, 2);
+        let bad = d.join("bad.pdf");
+        std::fs::write(&bad, b"%PDF-1.4 broken").unwrap();
+        let out = pdf_pages(&[bad, p], PictureFormat::Png, &PictureOptions::default(), 144, &AtomicBool::new(false), &|_, _, _| {});
+        assert!(out[0].result.is_err());
+        let files = out[1].result.as_ref().unwrap();
+        assert_eq!(files, &[d.join("report-01.png"), d.join("report-02.png")]);
+        assert_eq!(image::open(&files[0]).unwrap().into_rgba8().dimensions(), (400, 200), "200 pt at 144 dpi");
+        let _ = std::fs::remove_dir_all(&d);
     }
 }

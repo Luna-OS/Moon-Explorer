@@ -24,6 +24,12 @@ extension AppSettings {
         }
     }
 
+    /// The files' and folders' icons: "moon" (Moon Explorer's own, FileIcons) or "macos" (the system's).
+    static var fileIcons: String {
+        get { d.string(forKey: "fileIcons") ?? "moon" }
+        set { store(newValue, "fileIcons") }
+    }
+
     /// Short movements: lenses gliding, switches sliding. Off: everything jumps into place.
     static var animations: Bool {
         get { flag("animations", true) }
@@ -309,6 +315,12 @@ extension AppSettings {
 extension SettingsContent {
     static func appearanceExtraRows() -> [SettingsRow] {
         var rows: [SettingsRow] = [
+            .card(
+                title: String(localized: "File icons"),
+                detail: String(localized: "The icons of files, folders and drives. A program keeps its own."), icon: "folder",
+                control: .choice(
+                    options: [("moon", "Moon Explorer"), ("macos", "macOS")],
+                    get: { AppSettings.fileIcons }, set: { AppSettings.fileIcons = $0 })),
             .card(
                 title: String(localized: "Icons"),
                 detail: String(localized: "macOS: Apple's symbols, as in Finder. Moon Explorer: the set the Windows app draws."), icon: "layout-grid",

@@ -91,12 +91,15 @@ impl Preview {
                     .size_full(),
                 )
                 .into_any_element()
+        } else if let Some(pages) = self.pdf_pages(&path, &e, cx) {
+            self.hide_host();
+            div().w(px(vw)).h(px(vh)).flex_shrink_0().rounded(theme::RADIUS).overflow_hidden().bg(p.hover).occlude().child(pages).into_any_element()
         } else {
             self.hide_host();
             let thumb = self.thumb_or_hold(&dir, &e, PREVIEW_PX, cx);
             let inside: AnyElement = match thumb {
                 Some(im) => img(im).w_full().h_full().object_fit(ObjectFit::Contain).into_any_element(),
-                None => Icon::new(icons::icon_for(cat)).size(px((vh * 0.5).clamp(32., 72.))).text_color(theme::kind_color(cat, p.dark)).into_any_element(),
+                None => self.kind_icon(&dir, &e, (vh * 0.5).clamp(32., 72.), window, &p, cx),
             };
             div()
                 .w(px(vw))

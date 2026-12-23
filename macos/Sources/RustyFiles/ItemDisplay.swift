@@ -1,8 +1,7 @@
 import AppKit
 import UniformTypeIdentifiers
 
-/// What a row shows besides its name. Icons are the system's own (as the Windows app shows the
-/// shell's icons); types, sizes and dates are worded as in the Windows app, sizes and dates by
+/// What a row shows besides its name. Icons are Moon Explorer's own or the system's (FileIcons); types, sizes and dates are worded as in the Windows app, sizes and dates by
 /// rf-core itself. Nothing here touches the disk except a package's icon and a folder's own icon
 /// (a look at its attributes), both cached per path.
 @MainActor
@@ -74,7 +73,8 @@ final class ItemDisplay {
             packageIcons.setObject(image, forKey: path as NSString)
             return image
         }
-        if item.isDir { return ownFolderIcon(item, path: path) ?? folderIcon }
+        if item.isDir { return ownFolderIcon(item, path: path) ?? (FileIcons.on ? FileIcons.folder(path) : nil) ?? folderIcon }
+        if FileIcons.on, let own = FileIcons.file(item.ext) { return own }
         if let cached = iconByExt[item.ext] { return cached }
         let type = item.ext.isEmpty ? UTType.data : (UTType(filenameExtension: item.ext) ?? .data)
         let image = NSWorkspace.shared.icon(for: type)

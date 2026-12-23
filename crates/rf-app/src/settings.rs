@@ -35,8 +35,8 @@ impl ThemePref {
     }
 }
 
-/// Generic file icons: the shell's current pictures or a freedesktop pack in `icon-themes/`.
-/// Old settings have no key and stay on `Windows`.
+/// Generic file icons: the shell's current pictures, or a pack: Moon Explorer's own (`icon_theme::MOON_PACK`, the default) or a
+/// freedesktop pack in `icon-themes/`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "lowercase")]
 pub enum IconThemePref {
@@ -1417,10 +1417,12 @@ pub struct Settings {
     /// That scrollbar is shown all the time, not only while scrolling (issue 628: without a mouse wheel there was nothing to
     /// grab). Windows' own "Always show scrollbars" does the same for every program.
     pub scrollbar_always: bool,
-    /// Generic file icons. `Windows` uses the shell, as before.
+    /// Generic file icons. `Windows` uses the shell.
     pub icon_theme: IconThemePref,
     /// Folder name of a freedesktop pack under `%APPDATA%\moon-explorer\icon-themes` (empty = none).
     pub icon_theme_pack: String,
+    /// The one-time move from the system's icons to Moon Explorer's own (the default since 0.8.0) was made.
+    pub moon_icons_offered: bool,
     pub animations: AnimPref,
     /// Brief WinUI-style slide and fade transitions when navigating folders or switching tabs (off by default).
     pub folder_animations: FolderAnimPref,
@@ -2412,8 +2414,9 @@ impl Default for Settings {
             smooth_scroll: true,
             show_scrollbar: true,
             scrollbar_always: false,
-            icon_theme: IconThemePref::Windows,
-            icon_theme_pack: String::new(),
+            icon_theme: IconThemePref::Freedesktop,
+            icon_theme_pack: crate::icon_theme::MOON_PACK.into(),
+            moon_icons_offered: false,
             animations: AnimPref::System,
             folder_animations: FolderAnimPref::Off,
             windows_file_explorer_theme: false,
@@ -3213,6 +3216,15 @@ impl Settings {
             self.dock_one_switch = true;
         }
         self.parts_unnamed_in_old_file.clear();
+        // Moon Explorer's own icons are the default since 0.8.0. Before, a file could only say "the system's icons" or name a pack
+        // someone installed: that pack stays, everyone else gets the new icons, once. The system's, chosen again, stay.
+        if !self.moon_icons_offered {
+            if self.icon_theme != IconThemePref::Freedesktop || self.icon_theme_pack.is_empty() {
+                self.icon_theme = IconThemePref::Freedesktop;
+                self.icon_theme_pack = crate::icon_theme::MOON_PACK.into();
+            }
+            self.moon_icons_offered = true;
+        }
         // The New Year's decorations are off for everyone (2026-12-14): whoever had turned them on, from the strip that offered them or
         // from Settings, finds them off once; turned on again in Settings, they stay on.
         if !self.seasonal_reset_done {
@@ -4025,8 +4037,8 @@ mod tests {
         // unknown/missing keys fall back to defaults
         let partial: Settings = toml::from_str("theme = \"dark\"").unwrap();
         assert_eq!(partial.theme, ThemePref::Dark);
-        // a settings file written before icon themes keeps the shell icons
-        assert_eq!(partial.icon_theme, super::IconThemePref::Windows);
+        // a settings file that names no icons gets Moon Explorer's own
+        assert_eq!((partial.icon_theme, partial.icon_theme_pack.as_str()), (super::IconThemePref::Freedesktop, "Moon"));
         let legacy: Settings = toml::from_str("icon_theme = \"xp\"").unwrap();
         assert_eq!(legacy.icon_theme, super::IconThemePref::Legacy);
         assert!(partial.restore_session);
@@ -4044,7 +4056,19 @@ mod tests {
         assert_eq!(modern.icon_theme_pack, "Adwaita");
         let bad = Settings::parse_lenient("icon_theme = \"nope\"\nicon_theme_pack = 7\n").unwrap();
         assert_eq!(bad.icon_theme, super::IconThemePref::Legacy, "an unknown older value stays inert");
-        assert!(bad.icon_theme_pack.is_empty(), "a non-string pack is ignored");
+        assert_eq!(bad.icon_theme_pack, "Moon", "a non-string pack is ignored");
+    }
+
+    /// The move to Moon Explorer's own icons happens once, and never takes an installed pack away.
+    #[test]
+    fn moon_icons_come_once_and_leave_an_installed_pack() {
+        use super::IconThemePref::{Freedesktop, Windows};
+        let old = Settings::parse_migrated("icon_theme = \"windows\"\nicon_theme_pack = \"\"\n").unwrap();
+        assert_eq!((old.icon_theme, old.icon_theme_pack.as_str(), old.moon_icons_offered), (Freedesktop, "Moon", true));
+        let pack = Settings::parse_migrated("icon_theme = \"freedesktop\"\nicon_theme_pack = \"Papirus\"\n").unwrap();
+        assert_eq!(pack.icon_theme_pack, "Papirus");
+        let chosen = Settings::parse_migrated("icon_theme = \"windows\"\nicon_theme_pack = \"\"\nmoon_icons_offered = true\n").unwrap();
+        assert_eq!((chosen.icon_theme, chosen.icon_theme_pack.as_str()), (Windows, ""));
     }
 
     /// The second panes of the session survive the settings file, and a file from before them has none.

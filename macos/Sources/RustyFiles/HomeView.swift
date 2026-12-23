@@ -342,7 +342,7 @@ final class HomeTile: HoverView {
         let inner = bounds.insetBy(dx: 12, dy: 12)
         switch kind {
         case .folder(let icon):
-            Draw.icon(icon, in: NSRect(x: inner.minX, y: inner.minY, width: 28, height: 28), size: 28, color: p.accent)
+            FileIcons.drawPlace(icon, in: NSRect(x: inner.minX, y: inner.minY, width: 28, height: 28), size: 28, color: p.accent)
             Draw.text(title, in: NSRect(x: inner.minX, y: inner.minY + 28 + 8, width: inner.width, height: 20), font: Metrics.textSm, color: p.text)
         case .tag(let color):
             let dot = NSRect(x: inner.minX, y: inner.minY + 5, width: 10, height: 10)
@@ -358,7 +358,7 @@ final class HomeTile: HoverView {
                 Draw.text(detail, in: NSRect(x: inner.minX, y: inner.minY + 20 + 4, width: inner.width, height: 16), font: Metrics.textXs, color: p.textSecondary)
             }
         case .drive(let icon, let used, let detail):
-            Draw.icon(icon, in: NSRect(x: inner.minX, y: inner.minY, width: 28, height: inner.height), size: 28, color: p.textSecondary)
+            FileIcons.drawPlace(icon, in: NSRect(x: inner.minX, y: inner.minY, width: 28, height: inner.height), size: 28, color: p.textSecondary)
             let x = inner.minX + 28 + 12
             let w = inner.width - 28 - 12
             Draw.text(title, in: NSRect(x: x, y: inner.minY, width: w, height: 18), font: Metrics.textSm, color: p.text)
@@ -384,7 +384,7 @@ final class RecentRow: HoverView {
     let url: URL
     let date: Date
     let action: () -> Void
-    private lazy var icon = NSWorkspace.shared.icon(forFile: url.path)
+    private lazy var icon = FileIcons.icon(for: url)
 
     init(url: URL, date: Date, action: @escaping () -> Void) {
         self.url = url

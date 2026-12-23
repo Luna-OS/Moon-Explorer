@@ -12928,10 +12928,10 @@
   "en": "Next desktop background"
  },
  {
-  "id": "2cedf68f",
-  "key": "Yerel (varsayılan)",
-  "tr": "Yerel (varsayılan)",
-  "en": "Native (default)"
+  "id": "81a79d25",
+  "key": "Sistem simgeleri",
+  "tr": "Sistem simgeleri",
+  "en": "System icons"
  },
  {
   "id": "b9676345",
@@ -12946,10 +12946,10 @@
   "en": "Icon theme"
  },
  {
-  "id": "84511fe8",
-  "key": "Dosya ve klasör simgeleri. Sistem simgelerini kullanır; Freedesktop paketlerini listeden seçin ya da klasörü açın. Paketin varyasyonları varsa ayrıca seçilebilir.",
-  "tr": "Dosya ve klasör simgeleri. Sistem simgelerini kullanır; Freedesktop paketlerini listeden seçin ya da klasörü açın. Paketin varyasyonları varsa ayrıca seçilebilir.",
-  "en": "File and folder icons. Uses system icons; pick a Freedesktop pack from the list or open the pack folder. Variants appear below when the pack has them."
+  "id": "cc988a9c",
+  "key": "Dosya ve klasör simgeleri: Moon Explorer'ın kendi simgeleri, sistemin simgeleri ya da bu klasöre kurulan bir Freedesktop paketi. Paketin varyasyonları varsa ayrıca seçilebilir.",
+  "tr": "Dosya ve klasör simgeleri: Moon Explorer'ın kendi simgeleri, sistemin simgeleri ya da bu klasöre kurulan bir Freedesktop paketi. Paketin varyasyonları varsa ayrıca seçilebilir.",
+  "en": "File and folder icons: Moon Explorer's own, the system's, or a Freedesktop pack installed in this folder. A pack's variants can be picked too."
  },
  {
   "id": "59d38c05",

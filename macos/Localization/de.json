@@ -72,6 +72,8 @@
 "Report a bug or suggest something": "Fehler melden oder etwas vorschlagen",
 "Release notes": "Versionshinweise",
 "Icons": "Symbole",
+"File icons": "Dateisymbole",
+"The icons of files, folders and drives. A program keeps its own.": "Die Symbole von Dateien, Ordnern und Laufwerken. Ein Programm behält sein eigenes.",
 "macOS: Apple's symbols, as in Finder. Moon Explorer: the set the Windows app draws.": "macOS: Apples Symbole, wie im Finder. Moon Explorer: das Set, das die Windows-App zeichnet.",
 "Create archive": "Archiv erstellen",
 "Create": "Erstellen",
