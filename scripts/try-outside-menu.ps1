@@ -80,8 +80,17 @@ Start-Sleep 3
 "still running: $(-not $app.HasExited)"
 
 $failed = @()
+# a dialog on the screen that nobody asked for: whose it is and what it says
+function Dialogs {
+    foreach ($d in [W]::All("#32770", 0)) {
+        $e = [System.Windows.Automation.AutomationElement]::FromHandle([IntPtr][long]$d.Split("|")[0])
+        $texts = $e.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition) | ForEach-Object { $_.Current.Name } | Where-Object { $_ }
+        "dialog $d of $((Get-Process -Id $e.Current.ProcessId).ProcessName), '$($e.Current.Name)': $($texts -join ' / ')"
+    }
+}
 function Try-Click($name, $x, $y) {
     "--- $name at $x,$y : $([W]::Chain($x, $y))"
+    Dialogs
     $before = [W]::All("", $app.Id)
     [W]::RightClick($x, $y)
     Start-Sleep 3
