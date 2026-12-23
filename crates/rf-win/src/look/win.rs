@@ -34,6 +34,17 @@ pub fn work_area_at_cursor() -> [f32; 4] {
     }
 }
 
+/// A point of the screen (device pixels) in GPUI's logical coordinates, with the work area of its monitor.
+pub fn logical_point(at: (i32, i32)) -> ((f32, f32), [f32; 4]) {
+    let (mut dx, mut dy) = (96u32, 96u32);
+    unsafe {
+        let mon = MonitorFromPoint(POINT { x: at.0, y: at.1 }, MONITOR_DEFAULTTONEAREST);
+        let _ = GetDpiForMonitor(mon, MDT_EFFECTIVE_DPI, &mut dx, &mut dy);
+        let s = dx.max(1) as f32 / 96.0;
+        ((at.0 as f32 / s, at.1 as f32 / s), work_of(mon))
+    }
+}
+
 /// Pencerenin bulunduğu monitörün çalışma alanı (mantıksal).
 pub fn work_area_of(hwnd: isize) -> [f32; 4] {
     unsafe { work_of(MonitorFromWindow(h(hwnd), MONITOR_DEFAULTTONEAREST)) }

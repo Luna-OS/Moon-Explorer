@@ -2489,6 +2489,23 @@ fn general(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
         },
         cx,
     ));
+    // Windows' own windows: only there
+    if cfg!(windows) {
+        v.push(card(
+            p,
+            L::Moon,
+            t!("Dosya Gezgini'nde ve masaüstünde Moon menüsü"),
+            Some(t!("Windows'un Dosya Gezgini'nde ve masaüstünde sağ tık Moon Explorer'ın menüsünü açar. Shift ya da Ctrl basılıyken Windows'un kendi menüsü gelir. Moon Explorer çalışırken geçerlidir; bunun için arka planda çalışmayı açık tutun.")),
+            sw("menu-outside", p, s.menu.outside, |s, v| s.menu.outside = v),
+        ));
+    }
+    v.push(card(
+        p,
+        L::PanelTop,
+        t!("Menünün üstünde öğe bilgisi"),
+        Some(t!("Menü, tıklanan öğenin resmi, adı, türü ve boyutuyla başlar.")),
+        sw("menu-header", p, s.menu.header, |s, v| s.menu.header = v),
+    ));
     v.push(card(
         p,
         L::Replace,

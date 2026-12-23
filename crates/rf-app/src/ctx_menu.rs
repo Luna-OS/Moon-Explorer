@@ -20,6 +20,9 @@ use crate::fluent_menu::{self, Item, Menu, MenuIcon, Pending, Quick, Sub};
 use crate::folder_view::{FolderEvent, FolderView, GroupBy, ViewMode};
 use crate::t;
 
+#[cfg(windows)]
+pub(crate) mod outside;
+
 /// Shell verbs we show as our own commands (or that make no sense here), hidden from
 /// "Show more options" — the same idea as Files' filter list.
 const HIDDEN_VERBS: &[&str] = &[
@@ -64,6 +67,54 @@ fn act(me: &Me, f: impl Fn(&mut FolderView, &mut Window, &mut Context<FolderView
 
 fn icon(l: L) -> MenuIcon {
     MenuIcon::Lucide(l)
+}
+
+/// What a menu's header says.
+enum HeaderFacts {
+    One { title: String, kind: String, size: Option<u64> },
+    Many { count: usize, size: Option<u64> },
+    /// The empty area of a folder; how many items it shows, when that is known.
+    Folder { title: String, items: Option<usize> },
+}
+
+impl HeaderFacts {
+    /// The two lines: the name, and the facts under it.
+    fn lines(self) -> (String, String) {
+        let joined = |parts: [String; 2]| parts.into_iter().filter(|p| !p.is_empty()).collect::<Vec<_>>().join(" · ");
+        let size_of = |s: Option<u64>| s.map(rf_core::format::size).unwrap_or_default();
+        match self {
+            HeaderFacts::One { title, kind, size } => (title, joined([kind, size_of(size)])),
+            HeaderFacts::Many { count, size } => (crate::i18n::items_selected(count), size_of(size)),
+            HeaderFacts::Folder { title, items } => (title, joined([crate::icons::type_label_of(true, ""), items.map(crate::i18n::items).unwrap_or_default()])),
+        }
+    }
+}
+
+/// A menu's header: `picture`, or our own icon for the kind of `path` until there is one. Its button opens this menu's settings.
+fn menu_header_of(facts: HeaderFacts, picture: Option<std::sync::Arc<RenderImage>>, dir: bool, path: Option<&std::path::Path>) -> fluent_menu::Header {
+    use crate::icons::Category;
+    let (title, detail) = facts.lines();
+    let icon = picture.map(MenuIcon::Image).unwrap_or_else(|| {
+        let cat = if dir {
+            Category::Folder
+        } else {
+            let ext = path.and_then(|p| p.extension()).map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+            crate::icons::category_for_ext(&ext)
+        };
+        MenuIcon::Lucide(crate::icons::icon_for(cat))
+    });
+    fluent_menu::Header {
+        icon,
+        title: title.into(),
+        detail: detail.into(),
+        customize: Some(Rc::new(|_, cx| {
+            crate::settings_view::open_place(crate::settings_nav::Place::sub(crate::settings_nav::Sub::ContextMenu), cx);
+            // (after this command: the window it runs in is the one that shows them)
+            cx.defer(|cx| {
+                crate::workspace::show_settings(cx);
+            });
+        })),
+    }
 }
 
 /// The lazy keys of the submenus the shell's worker leaves for later (`ShellItem::deferred` is the index).
@@ -235,7 +286,24 @@ impl FolderView {
         // comes after all. It is taken out before the menu's window is made: taken out after, the window opened with its height and
         // then shrank (issues 4146, 4058: it was held back only where it had come back empty the last time for the same kind of
         // item, so the first menu of each kind opened with it and changed size).
-        let menu_view = fluent_menu::show_context_holding(menu, pos, "more", window, cx);
+        let header = self.menu_header(&dir, &items, cx);
+        let late_picture = header.as_ref().is_some_and(|h| !matches!(h.icon, MenuIcon::Image(_)));
+        let menu_view = fluent_menu::show_context_holding(menu, header, pos, "more", window, cx);
+        // (the picture was not at hand: it joins the header when the worker has read it)
+        if late_picture {
+            let (menu, dir, items) = (menu_view.downgrade(), dir.clone(), items.clone());
+            cx.spawn(async move |this, cx| {
+                for _ in 0..10 {
+                    cx.background_executor().timer(std::time::Duration::from_millis(60)).await;
+                    let Ok(picture) = this.update(cx, |v, cx| v.header_picture(&dir, &items, cx)) else { return };
+                    if let Some(picture) = picture {
+                        let _ = menu.update(cx, |m, cx| m.set_header_picture(picture, cx));
+                        return;
+                    }
+                }
+            })
+            .detach();
+        }
         // The user's own programs for the first selected file's type (Settings > File types): read with their icons
         // on the Open with task below, never on the UI thread (a registry read here would stall the click).
         let send_to = !background && send_to_fits(&items, cx);
@@ -425,6 +493,46 @@ impl FolderView {
         }
         let job = start_menu_job(ShellTarget::Items(items.clone()), items.clone(), false);
         self.prepared_menu = Some(PreparedMenu { key: items, at: std::time::Instant::now(), job });
+    }
+
+    /// The header's picture: the first item's row icon, or the folder's own icon as its parent's list shows it. `None` while it is read.
+    fn header_picture(&self, dir: &std::path::Path, items: &[PathBuf], cx: &mut Context<Self>) -> Option<std::sync::Arc<RenderImage>> {
+        match items.first() {
+            Some(p) => self.row_icon_of(p, cx),
+            None => dir.parent().and_then(|up| {
+                let folder = rf_core::Entry::new(&rf_core::history::display_name(dir), rf_core::EntryKind::Dir, 0, 0, 0, 0);
+                self.images.update(cx, |c, cx| c.icon(up, &folder, cx))
+            }),
+        }
+    }
+
+    /// What the menu is about, at its top: the item (its row's picture, name, type and size), the selection, or the folder. Only what
+    /// the list knows already: no disk is asked while the menu opens.
+    fn menu_header(&self, dir: &std::path::Path, items: &[PathBuf], cx: &mut Context<Self>) -> Option<fluent_menu::Header> {
+        if !cx.global::<crate::settings::Settings>().menu.header {
+            return None;
+        }
+        let entry = |p: &PathBuf| self.selected.iter().copied().find(|&i| self.path_of(i).as_ref() == Some(p)).map(|i| self.entry(i));
+        let seen = match items {
+            [] => HeaderFacts::Folder { title: rf_core::history::display_name(dir), items: Some(self.visible.len()) },
+            [one] => match entry(one) {
+                Some(e) => HeaderFacts::One {
+                    title: e.label.as_deref().unwrap_or(&e.name).to_string(),
+                    kind: crate::icons::type_label(e),
+                    size: (!e.is_dir()).then_some(e.size),
+                },
+                None => HeaderFacts::One { title: rf_core::history::display_name(one), kind: String::new(), size: None },
+            },
+            many => {
+                let found: Vec<Option<&rf_core::Entry>> = many.iter().map(entry).collect();
+                // (a folder's size is not known here: no sum then)
+                let size = found.iter().map(|e| e.filter(|e| !e.is_dir()).map(|e| e.size)).sum::<Option<u64>>();
+                HeaderFacts::Many { count: many.len(), size }
+            }
+        };
+        let first_dir = items.first().is_none_or(|p| entry(p).is_some_and(|e| e.is_dir()));
+        let picture = self.header_picture(dir, items, cx);
+        Some(menu_header_of(seen, picture, first_dir, items.first().map(|p| p.as_path())))
     }
 
     fn quick_clipboard(&self, me: &Me, with_items: bool) -> Vec<Quick> {
@@ -1547,10 +1655,12 @@ fn tag_items(me: &Me, items: &[PathBuf], cx: &App) -> Vec<Item> {
             let all = items.iter().all(|p| store.has(p, d.id));
             let (paths, id) = (items.to_vec(), d.id);
             let color = crate::tags::color(d.color);
-            Item::action(crate::i18n::td(&d.name), MenuIcon::Dot(color), act(me, move |_, _, cx| {
+            // (outside our own windows there is no list to draw again: `outside`)
+            let me = me.clone();
+            Item::action(crate::i18n::td(&d.name), MenuIcon::Dot(color), move |_, cx| {
                 crate::tags::update(cx, |t| t.toggle(&paths, id));
-                cx.notify();
-            }))
+                let _ = me.update(cx, |_, cx| cx.notify());
+            })
             .checked(all)
         })
         .collect()
@@ -3008,6 +3118,10 @@ fn invoke_shell(me: &Me, session: u64, id: u32, cx: &mut App) {
         if let Some(t) = &touched {
             cx.update(|cx| crate::workspace::reread_touched(t, cx));
         }
+        // (from a menu outside our windows: a window of ours shows it)
+        if let (None, Ok(Some(MenuOutcome::OpenLocation(target)))) = (me.upgrade(), &outcome) {
+            crate::dock::actions::run_moon_explorer(vec!["--select".into(), target.display().to_string()]);
+        }
         let _ = me.update(cx, |v, cx| {
             let shell_folder = matches!(v.location(), Location::Shell { .. });
             match outcome {
@@ -3094,7 +3208,7 @@ impl FolderView {
         // on the background "more" is held back until non-empty shell verbs arrive, so virtual folders with no background menu never
         // flash "Show more options" or leave a failed placeholder at the end (issues 368, 1084)
         let menu_view = if background {
-            fluent_menu::show_context_holding(menu, window.mouse_position(), "more", window, cx)
+            fluent_menu::show_context_holding(menu, None, window.mouse_position(), "more", window, cx)
         } else {
             fluent_menu::show_context(menu, window.mouse_position(), window, cx)
         };

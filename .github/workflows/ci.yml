@@ -64,6 +64,37 @@ jobs:
             LICENSE
           if-no-files-found: error
 
+  outside-menu:
+    # The menu in File Explorer's windows and on the desktop, tried with the finished build: the runner has a desktop, so the mouse is
+    # really clicked there. The pictures are in the run's artifacts.
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: moon-explorer-x64
+          path: build
+      # the copy to try on a PC: download it, extract it, start "Start Moon Explorer Test.cmd"
+      - name: Test copy
+        shell: powershell
+        run: scripts/test-copy.ps1 -Build build/target/release -Dest test-copy
+      - uses: actions/upload-artifact@v4
+        with:
+          name: moon-explorer-test-x64
+          path: test-copy
+          # (the .portable file)
+          include-hidden-files: true
+      - name: Right-click in Explorer and on the desktop
+        shell: powershell
+        run: scripts/try-outside-menu.ps1 -Build build/target/release -Out outside-menu
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: outside-menu
+          path: outside-menu
+
   build-arm64:
     # Windows on ARM: cross-compiled on the x64 runner, so it is built but not tested (the tests above cover the shared code).
     # ring needs clang for this target; the runner image has LLVM on its PATH.
@@ -130,6 +161,7 @@ jobs:
         # the same script the release runs: the app, Velopack's packages (channel osx) and the disk image
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          RF_TRIAL: 1
         run: macos/tools/release.sh
       - name: Take pictures of the app
         run: macos/tools/look.sh

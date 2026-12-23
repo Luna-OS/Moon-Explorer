@@ -631,6 +631,8 @@ pub(crate) fn activate_main_services(cx: &mut App) {
     let s = cx.global::<settings::Settings>().clone();
     log::info!("main services activated (catch_explorer_windows={})", s.catch_explorer_windows);
     background::sync_explorer_catch(s.catch_explorer_windows);
+    #[cfg(windows)]
+    ctx_menu::outside::listen(s.menu.outside, cx);
     if std::env::var_os("RUSTYFILES_CONFIG_DIR").is_none() || std::env::var_os("RUSTYFILES_STATE_API").is_some() {
         state_api::apply(s.state_api, cx);
     }
@@ -1877,6 +1879,10 @@ pub fn main() {
         // that cut running copies in half and makes background mode impossible. We decide.
         cx.set_quit_mode(gpui_kit::QuitMode::Explicit);
         cx.on_window_closed(move |cx, id| {
+            // (the menu over File Explorer's windows comes and goes while the app is in the background)
+            if fluent_menu::outside_window_closed(id) {
+                return;
+            }
             workspace::save_closed_placement(id, cx);
             last_window::settle(cx, switcher_preview);
         })

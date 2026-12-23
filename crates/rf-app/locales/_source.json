@@ -21619,12 +21619,6 @@
   "en": "Smart App Control is on: downloads in browsers may be blocked until Moon Explorer is signed."
  },
  {
-  "id": "c6caaf4e",
-  "key": "Akıllı Uygulama Denetimi açık: \"Aç / Kaydet pencerelerinde Moon Explorer\" işaretliyken tarayıcılarda indirmeler engellenebilir (Moon Explorer imzalanana kadar).",
-  "tr": "Akıllı Uygulama Denetimi açık: \"Aç / Kaydet pencerelerinde Moon Explorer\" işaretliyken tarayıcılarda indirmeler engellenebilir (Moon Explorer imzalanana kadar).",
-  "en": "Smart App Control is on: while \"Moon Explorer in Open / Save dialogs\" is ticked, downloads in browsers may be blocked (until Moon Explorer is signed)."
- },
- {
   "id": "82c7a12d",
   "key": "Otomatik gizleme kapalı: bu ayar yalnızca \"Dock'u otomatik gizle\" açıkken işe yarar.",
   "tr": "Otomatik gizleme kapalı: bu ayar yalnızca \"Dock'u otomatik gizle\" açıkken işe yarar.",
@@ -21761,5 +21755,41 @@
   "key": "Eski Linux ve macOS sistemlerinde de açılır.",
   "tr": "Eski Linux ve macOS sistemlerinde de açılır.",
   "en": "Opens on old Linux and macOS systems too."
+ },
+ {
+  "id": "05c7ed2f",
+  "key": "Akıllı Uygulama Denetimi açık: \"Aç / Kaydet pencerelerinde moon-explorer\" işaretliyken tarayıcılarda indirmeler engellenebilir (Moon Explorer imzalanana kadar).",
+  "tr": "Akıllı Uygulama Denetimi açık: \"Aç / Kaydet pencerelerinde moon-explorer\" işaretliyken tarayıcılarda indirmeler engellenebilir (Moon Explorer imzalanana kadar).",
+  "en": "Smart App Control is on: while \"Moon Explorer in Open / Save dialogs\" is ticked, downloads in browsers may be blocked (until Moon Explorer is signed)."
+ },
+ {
+  "id": "f4d67381",
+  "key": "Dosya Gezgini'nde ve masaüstünde Moon menüsü",
+  "tr": "Dosya Gezgini'nde ve masaüstünde Moon menüsü",
+  "en": "Moon menu in File Explorer and on the desktop"
+ },
+ {
+  "id": "80118e73",
+  "key": "Windows'un Dosya Gezgini'nde ve masaüstünde sağ tık Moon Explorer'ın menüsünü açar. Shift ya da Ctrl basılıyken Windows'un kendi menüsü gelir. Moon Explorer çalışırken geçerlidir; bunun için arka planda çalışmayı açık tutun.",
+  "tr": "Windows'un Dosya Gezgini'nde ve masaüstünde sağ tık Moon Explorer'ın menüsünü açar. Shift ya da Ctrl basılıyken Windows'un kendi menüsü gelir. Moon Explorer çalışırken geçerlidir; bunun için arka planda çalışmayı açık tutun.",
+  "en": "A right-click in Windows' File Explorer and on the desktop opens Moon Explorer's menu. With Shift or Ctrl held, Windows' own menu comes. Works while Moon Explorer is running, so keep it running in the background."
+ },
+ {
+  "id": "d35f3c6d",
+  "key": "Menünün üstünde öğe bilgisi",
+  "tr": "Menünün üstünde öğe bilgisi",
+  "en": "Item details at the top of the menu"
+ },
+ {
+  "id": "a1431b89",
+  "key": "Menü, tıklanan öğenin resmi, adı, türü ve boyutuyla başlar.",
+  "tr": "Menü, tıklanan öğenin resmi, adı, türü ve boyutuyla başlar.",
+  "en": "The menu starts with the picture, name, type and size of the clicked item."
+ },
+ {
+  "id": "b4baa232",
+  "key": "Sık kullanılanlara ekle",
+  "tr": "Sık kullanılanlara ekle",
+  "en": "Add to favorites"
  }
 ]

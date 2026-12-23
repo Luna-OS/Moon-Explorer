@@ -31,6 +31,21 @@ rm -rf "$OUT"
 mkdir -p "$OUT"
 # (none yet for the first Mac release: then there is simply no delta)
 vpk download github --repoUrl "$REPO" -c osx -o "$OUT" ${GITHUB_TOKEN:+--token "$GITHUB_TOKEN"} || true
+# RF_TRIAL (the CI's trial build, never a release): between a release and the next version bump this version is already out, and vpk
+# pack refuses it beside the downloaded one. Then pack without a delta.
+if [ -n "${RF_TRIAL:-}" ]; then
+    for full in "$OUT"/moon-explorer-*-osx-full.nupkg; do
+        [ -e "$full" ] || continue
+        out_already="$(basename "$full" -osx-full.nupkg)"
+        out_already="${out_already#moon-explorer-}"
+        if [ "$(printf '%s\n' "$VERSION" "$out_already" | sort -V | tail -1)" = "$out_already" ]; then
+            echo "trial build: $out_already is released already, so no delta for $VERSION" >&2
+            rm -rf "$OUT"
+            mkdir -p "$OUT"
+            break
+        fi
+    done
+fi
 
 # no Developer ID Installer certificate: no .pkg, the .dmg below is the installer
 # (without a Developer ID, vpk signs ad-hoc ("-"): it adds its updater to the app after build.sh signed it, and an app left with
