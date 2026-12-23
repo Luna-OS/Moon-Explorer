@@ -1,12 +1,12 @@
 # Tries the menu outside Moon Explorer (crates/rf-win/src/outside_menu.rs) on a real Windows desktop: starts a build as a portable copy with the
-# menu on, right-clicks a file in File Explorer, its empty area, and the desktop, and looks whether a window of ours opened there. Pictures and
-# the program's log go to -Out. Moves the mouse: for the CI's runner, not for a PC in use.
-param([Parameter(Mandatory)][string]$Build, [string]$Out = "outside-menu")
+# menu on, right-clicks a file in File Explorer, its empty area, and the desktop, and looks whether a window of ours opened there: once as it
+# is, once under an unseen window over the whole screen, as graphics drivers and chats lay one. Pictures and the program's log go to -Out. Moves the mouse: for the CI's runner, not for a PC in use.
+param([Parameter(Mandatory)][string]$Build, [string]$Out = "outside-menu", [scriptblock]$Probe)
 $ErrorActionPreference = "Stop"
 New-Item -ItemType Directory -Force $Out | Out-Null
 $Out = (Resolve-Path $Out).Path
 Add-Type -AssemblyName System.Drawing, System.Windows.Forms, UIAutomationClient, UIAutomationTypes, WindowsBase
-Add-Type @"
+Add-Type -ReferencedAssemblies System.Windows.Forms, System.Drawing @"
 using System; using System.Text; using System.Collections.Generic; using System.Runtime.InteropServices;
 public static class W {
   [StructLayout(LayoutKind.Sequential)] public struct P { public int X, Y; }
@@ -35,6 +35,13 @@ public static class W {
   public static IntPtr DesktopList() { IntPtr v = IntPtr.Zero;
     EnumWindows((h, l) => { var c = C(h); if (c != "Progman" && c != "WorkerW") return true; var d = FindWindowExW(h, IntPtr.Zero, "SHELLDLL_DefView", null);
       if (d == IntPtr.Zero) return true; v = FindWindowExW(d, IntPtr.Zero, "SysListView32", null); return false; }, IntPtr.Zero); return v; }
+  class Overlay : System.Windows.Forms.Form {
+    protected override bool ShowWithoutActivation { get { return true; } }
+    protected override System.Windows.Forms.CreateParams CreateParams { get { var c = base.CreateParams; c.ExStyle |= 0x80000 | 0x20 | 0x80 | 0x8000000 | 8; return c; } } }
+  // an unseen window over the whole screen that lets the mouse through (layered, transparent, topmost, never active)
+  public static void Cover() { var t = new System.Threading.Thread(() => { var f = new Overlay { FormBorderStyle = System.Windows.Forms.FormBorderStyle.None, ShowInTaskbar = false, Opacity = 0.01,
+      StartPosition = System.Windows.Forms.FormStartPosition.Manual, Bounds = System.Windows.Forms.SystemInformation.VirtualScreen, Text = "overlay" };
+    System.Windows.Forms.Application.Run(f); }); t.SetApartmentState(System.Threading.ApartmentState.STA); t.IsBackground = true; t.Start(); }
   public static void RightClick(int x, int y) { SetCursorPos(x, y); System.Threading.Thread.Sleep(300); mouse_event(8, 0, 0, 0, UIntPtr.Zero); System.Threading.Thread.Sleep(60); mouse_event(16, 0, 0, 0, UIntPtr.Zero); }
 }
 "@
@@ -95,25 +102,24 @@ Start-Process explorer.exe $demo
 Start-Sleep 6
 $ex = [W]::All("CabinetWClass", 0) | Select-Object -First 1
 "explorer: $ex"
-if ($ex) {
-    $h = [IntPtr][long]$ex.Split("|")[0]
+if (-not $ex) { throw "no Explorer window" }
+$h = [IntPtr][long]$ex.Split("|")[0]
+foreach ($round in "plain", "covered") {
+    if ($round -eq "covered") { [W]::Cover(); Start-Sleep 2 }
+    [void][W]::ShowWindow($h, 9)
     [void][W]::SetWindowPos($h, [IntPtr]::Zero, 20, 20, 900, 600, 0x40)
     Start-Sleep 2
-    $win = [System.Windows.Automation.AutomationElement]::FromHandle($h)
-    $e = Element $win "Notes.txt"
-    if (-not $e) { $e = Element $win "Notes" }
-    if ($e) { $r = $e.Current.BoundingRectangle; "item: $($e.Current.ControlType.ProgrammaticName) $r"; Try-Click "1-file" ([int]($r.X + 40)) ([int]($r.Y + $r.Height / 2)) } else { "Notes.txt not found"; $failed += "1-file (not found)" }
-    Try-Click "2-empty" 700 480
-    [void][W]::ShowWindow($h, 6)
-    Start-Sleep 2
-} else { $failed += "no Explorer window" }
-(New-Object -ComObject Shell.Application).MinimizeAll()
-Start-Sleep 3
-Shot "3-desktop"
-"desktop list: $([W]::DesktopList())"
-# (the runner's icons stand in the first column: the Recycle Bin, then shortcuts)
-Try-Click "4-desktop-shortcut" 38 130
-Try-Click "5-desktop-empty" 600 420
+    $e = Element ([System.Windows.Automation.AutomationElement]::FromHandle($h)) "Notes.txt"
+    if (-not $e) { $e = Element ([System.Windows.Automation.AutomationElement]::FromHandle($h)) "Notes" }
+    if ($e) { $r = $e.Current.BoundingRectangle; Try-Click "$round-1-file" ([int]($r.X + 40)) ([int]($r.Y + $r.Height / 2)) } else { $failed += "$round-1-file (not found)" }
+    Try-Click "$round-2-empty" 700 480
+    (New-Object -ComObject Shell.Application).MinimizeAll()
+    Start-Sleep 3
+    # (the runner's icons stand in the first column: the Recycle Bin, then shortcuts)
+    Try-Click "$round-3-desktop-shortcut" 38 130
+    Try-Click "$round-4-desktop-empty" 600 420
+}
+if ($Probe) { & $Probe $h }
 Copy-Item "$root\data\moon-explorer.log" $Out -ErrorAction SilentlyContinue
 "---- log"; Get-Content "$root\data\moon-explorer.log" -ErrorAction SilentlyContinue | Select-Object -Last 80
 Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue

@@ -7,6 +7,10 @@
 //! list. What was clicked is asked on another thread: UI Automation says whether an item or the empty area is under the pointer and
 //! selects the item, as Explorer's own right click does, then the shell view gives the paths.
 //!
+//! OVERLAYS. A program can lay an unseen window over the whole screen that lets the mouse through (the graphics driver's, a chat's). The
+//! click goes past it, but UI Automation names that window as what is under the pointer. So an answer from another process than the
+//! list's is not taken, and the list itself is asked what it has there ([`in_the_list`]).
+//!
 //! NO RIGHT CLICK IS LOST. Whatever is not ours is played back to Explorer: a drag with the right button (the press, as soon as the
 //! pointer moves), a column header, a scroll bar, an item without a path (This PC, the Recycle Bin), or anything that could not be
 //! read. Shift or Ctrl held at the press is Windows' own menu, always.
@@ -19,8 +23,10 @@ use std::thread::JoinHandle;
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, PROPERTYKEY, WPARAM};
 use windows::Win32::System::Com::{CLSCTX_ALL, CoCreateInstance, CoTaskMemFree, IDataObject};
 use windows::Win32::System::Threading::GetCurrentThreadId;
+use windows::Win32::System::Variant::{VARIANT, VT_I4};
 use windows::Win32::UI::Accessibility::{
-    CUIAutomation, IUIAutomation, IUIAutomationElement, IUIAutomationSelectionItemPattern, UIA_ButtonControlTypeId, UIA_DataGridControlTypeId,
+    AccessibleObjectFromWindow, CUIAutomation, IAccessible, IUIAutomation, IUIAutomationElement, IUIAutomationSelectionItemPattern, TreeScope_Descendants,
+    UIA_BoundingRectanglePropertyId, UIA_ButtonControlTypeId, UIA_ControlTypePropertyId, UIA_DataGridControlTypeId,
     UIA_DataItemControlTypeId, UIA_HeaderControlTypeId, UIA_HeaderItemControlTypeId, UIA_ListControlTypeId, UIA_ListItemControlTypeId,
     UIA_ScrollBarControlTypeId, UIA_SelectionItemPatternId, UIA_SplitButtonControlTypeId, UIA_ThumbControlTypeId,
 };
@@ -34,7 +40,7 @@ use windows::Win32::UI::Shell::{
     SVSI_EDIT, SVSI_ENSUREVISIBLE, SVSI_FOCUSED, SVSI_SELECT,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    CallNextHookEx, DispatchMessageW, GA_PARENT, GA_ROOT, GetAncestor, GetMessageW, GetSystemMetrics, HHOOK, MSG, MSLLHOOKSTRUCT, PM_NOREMOVE, PeekMessageW,
+    CallNextHookEx, DispatchMessageW, GA_PARENT, GA_ROOT, GetAncestor, GetMessageW, GetSystemMetrics, GetWindowThreadProcessId, HHOOK, MSG, MSLLHOOKSTRUCT, OBJID_CLIENT, PM_NOREMOVE, PeekMessageW,
     PostThreadMessageW, SM_CXDRAG, SM_CYDRAG, SM_SWAPBUTTON, SetCursorPos, SetWindowsHookExW, TranslateMessage, UnhookWindowsHookEx, WH_MOUSE_LL, WM_LBUTTONDOWN,
     WM_MBUTTONDOWN, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_QUIT, WM_RBUTTONDOWN, WM_RBUTTONUP, WM_XBUTTONDOWN, WindowFromPoint,
 };
@@ -114,8 +120,10 @@ pub enum Place {
     Item(usize),
     /// The empty area: the list, as [`Place::Item`].
     Empty(usize),
-    /// A header, a scroll bar, or nothing known.
+    /// A header, a scroll bar.
     Other,
+    /// Nothing known.
+    Unknown,
 }
 
 /// The place, from the control types of the element under the pointer and of those around it, from the inside out.
@@ -132,7 +140,7 @@ pub fn place_of(types: &[i32]) -> Place {
             return Place::Other;
         }
     }
-    Place::Other
+    Place::Unknown
 }
 
 // ---------------------------------------------------------------- the hook
@@ -335,42 +343,144 @@ impl View {
     }
 }
 
-fn read_click(at: (i32, i32)) -> anyhow::Result<Clicked> {
-    let pt = POINT { x: at.0, y: at.1 };
-    let root = unsafe { GetAncestor(WindowFromPoint(pt), GA_ROOT) };
-    let view = View { desktop: matches!(class_of(root).as_str(), "Progman" | "WorkerW"), hwnd: root.0 as isize };
-    let automation: IUIAutomation = unsafe { CoCreateInstance(&CUIAutomation, None, CLSCTX_ALL) }?;
+/// What was found under the pointer.
+enum Hit {
+    Item(IUIAutomationElement),
+    /// An item, by its number in the view.
+    Row(i32),
+    Empty(Option<IUIAutomationElement>),
+    Other,
+}
+
+fn process_of(h: HWND) -> u32 {
+    let mut pid = 0;
+    unsafe { GetWindowThreadProcessId(h, Some(&mut pid)) };
+    pid
+}
+
+/// What is at `pt`, a point of the file list `list`.
+fn hit_at(automation: &IUIAutomation, list: HWND, pt: POINT) -> anyhow::Result<Hit> {
+    let seen = under_pointer(automation, list, pt);
+    match seen {
+        Ok(hit) => Ok(hit),
+        Err(why) => {
+            let hit = in_the_list(automation, list, pt);
+            // (what was in the way, for a report: the menu works all the same when the list answers)
+            match &hit {
+                Ok(_) => log::info!("outside menu: the list itself was asked ({why:#})"),
+                Err(e) => log::warn!("outside menu: nothing known under the pointer ({why:#}; the list: {e:#})"),
+            }
+            hit
+        }
+    }
+}
+
+/// UI Automation's answer for the screen's point, when it is about the list; an error says what it was about instead.
+fn under_pointer(automation: &IUIAutomation, list: HWND, pt: POINT) -> anyhow::Result<Hit> {
     let walker = unsafe { automation.ControlViewWalker() }?;
-    let mut around: Vec<IUIAutomationElement> = vec![unsafe { automation.ElementFromPoint(pt) }?];
+    let first = unsafe { automation.ElementFromPoint(pt) }?;
+    let pid = unsafe { first.CurrentProcessId() }.unwrap_or(0) as u32;
+    let mut around: Vec<IUIAutomationElement> = vec![first];
     while around.len() < 8
         && let Ok(parent) = unsafe { walker.GetParentElement(&around[around.len() - 1]) }
     {
         around.push(parent);
     }
     let types: Vec<i32> = around.iter().map(|e| unsafe { e.CurrentControlType() }.map(|t| t.0).unwrap_or(0)).collect();
-    let place = place_of(&types);
+    let place = if pid == process_of(list) { place_of(&types) } else { Place::Unknown };
+    Ok(match place {
+        Place::Item(i) => Hit::Item(around.swap_remove(i)),
+        Place::Empty(i) => Hit::Empty(Some(around.swap_remove(i))),
+        Place::Other => Hit::Other,
+        Place::Unknown => {
+            let class = unsafe { around[0].CurrentClassName() }.map(|c| c.to_string()).unwrap_or_default();
+            anyhow::bail!("the screen's point belongs to process {pid}, class {class:?}, types {types:?}; the list to process {}", process_of(list))
+        }
+    })
+}
+
+/// What the list itself has at `pt`, whatever lies over it on the screen.
+fn in_the_list(automation: &IUIAutomation, list: HWND, pt: POINT) -> anyhow::Result<Hit> {
+    // the desktop's icons are a plain list view, which answers this at once (0: the list, else an item's number from 1)
+    if class_of(list) == "SysListView32"
+        && let Some(n) = list_view_hit(list, pt)
+    {
+        return Ok(if n > 0 { Hit::Row(n - 1) } else { Hit::Empty(None) });
+    }
+    // Explorer's list: the items it shows, by where they are
+    let root = unsafe { automation.ElementFromHandle(list) }?;
+    let kinds = [UIA_ListItemControlTypeId, UIA_DataItemControlTypeId, UIA_HeaderControlTypeId, UIA_HeaderItemControlTypeId, UIA_ScrollBarControlTypeId];
+    let mut any = unsafe { automation.CreatePropertyCondition(UIA_ControlTypePropertyId, &VARIANT::from(kinds[0].0)) }?;
+    for k in &kinds[1..] {
+        let one = unsafe { automation.CreatePropertyCondition(UIA_ControlTypePropertyId, &VARIANT::from(k.0)) }?;
+        any = unsafe { automation.CreateOrCondition(&any, &one) }?;
+    }
+    let cache = unsafe { automation.CreateCacheRequest() }?;
+    unsafe {
+        cache.AddProperty(UIA_BoundingRectanglePropertyId)?;
+        cache.AddProperty(UIA_ControlTypePropertyId)?;
+    }
+    let found = unsafe { root.FindAllBuildCache(TreeScope_Descendants, &any, &cache) }?;
+    let mut item = None;
+    for i in 0..unsafe { found.Length() }? {
+        let e = unsafe { found.GetElement(i) }?;
+        let (rect, kind) = unsafe { (e.CachedBoundingRectangle()?, e.CachedControlType()?) };
+        if pt.x < rect.left || pt.x >= rect.right || pt.y < rect.top || pt.y >= rect.bottom {
+            continue;
+        }
+        if kind != UIA_ListItemControlTypeId && kind != UIA_DataItemControlTypeId {
+            return Ok(Hit::Other);
+        }
+        item = Some(e);
+    }
+    Ok(item.map_or(Hit::Empty(Some(root)), Hit::Item))
+}
+
+/// The number of the item a list view has at `pt` (from 1), 0 for its empty area.
+fn list_view_hit(list: HWND, pt: POINT) -> Option<i32> {
+    let mut acc: Option<IAccessible> = None;
+    unsafe { AccessibleObjectFromWindow(list, OBJID_CLIENT.0 as u32, &IAccessible::IID, &mut acc as *mut _ as *mut _) }.ok()?;
+    let hit = unsafe { acc?.accHitTest(pt.x, pt.y) }.ok()?;
+    (hit.vt() == VT_I4).then(|| i32::try_from(&hit).ok()).flatten().filter(|n| *n >= 0)
+}
+
+fn read_click(at: (i32, i32)) -> anyhow::Result<Clicked> {
+    let pt = POINT { x: at.0, y: at.1 };
+    let list = unsafe { WindowFromPoint(pt) };
+    let root = unsafe { GetAncestor(list, GA_ROOT) };
+    let view = View { desktop: matches!(class_of(root).as_str(), "Progman" | "WorkerW"), hwnd: root.0 as isize };
+    let automation: IUIAutomation = unsafe { CoCreateInstance(&CUIAutomation, None, CLSCTX_ALL) }?;
+    let hit = hit_at(&automation, list, pt)?;
     let shell = view.shell()?;
-    match place {
-        Place::Item(i) => {
-            let item = &around[i];
+    let on_item = matches!(hit, Hit::Item(_) | Hit::Row(_));
+    match hit {
+        // an item of the selection keeps the selection, any other becomes it
+        Hit::Item(item) => {
             let pattern: IUIAutomationSelectionItemPattern = unsafe { item.GetCurrentPatternAs(UIA_SelectionItemPatternId) }?;
-            // an item of the selection keeps the selection, any other becomes it
             if !unsafe { pattern.CurrentIsSelected() }?.as_bool() {
                 unsafe { pattern.Select() }?;
             }
             let _ = unsafe { item.SetFocus() };
         }
-        Place::Empty(i) => {
-            unsafe { shell.SelectItem(std::ptr::null(), SVSI_DESELECTOTHERS.0 as u32) }?;
-            let _ = unsafe { around[i].SetFocus() };
+        Hit::Row(n) => {
+            let view: IFolderView2 = shell.cast()?;
+            let pidl = unsafe { view.Item(n) }?;
+            let state = unsafe { view.GetSelectionState(pidl) };
+            unsafe { CoTaskMemFree(Some(pidl as *const _)) };
+            if state? & SVSI_SELECT.0 as u32 == 0 {
+                unsafe { view.SelectItem(n, (SVSI_SELECT.0 | SVSI_DESELECTOTHERS.0 | SVSI_FOCUSED.0) as u32) }?;
+            }
         }
-        Place::Other => anyhow::bail!("not on an item or the empty area"),
+        Hit::Empty(list) => {
+            unsafe { shell.SelectItem(std::ptr::null(), SVSI_DESELECTOTHERS.0 as u32) }?;
+            if let Some(list) = list {
+                let _ = unsafe { list.SetFocus() };
+            }
+        }
+        Hit::Other => anyhow::bail!("on a header or a scroll bar"),
     }
     let folder = folder_of(&shell).or_else(|| view.desktop.then(desktop_folder).flatten()).ok_or_else(|| anyhow::anyhow!("no folder on the disk"))?;
-    let items = match place {
-        Place::Item(_) => selected_paths(&shell)?,
-        _ => Vec::new(),
-    };
+    let items = if on_item { selected_paths(&shell)? } else { Vec::new() };
     Ok(Clicked { view, at, folder, items })
 }
 
@@ -593,8 +703,33 @@ mod tests {
         assert_eq!(place_of(&[group, list]), Place::Empty(1));
         assert_eq!(place_of(&[UIA_HeaderItemControlTypeId.0, UIA_HeaderControlTypeId.0, list]), Place::Other);
         assert_eq!(place_of(&[UIA_ThumbControlTypeId.0, UIA_ScrollBarControlTypeId.0, list]), Place::Other);
-        assert_eq!(place_of(&[pane]), Place::Other);
-        assert_eq!(place_of(&[]), Place::Other);
+        assert_eq!(place_of(&[pane]), Place::Unknown);
+        assert_eq!(place_of(&[]), Place::Unknown);
+    }
+
+    /// What is read at the points of `MOON_POINTS` ("38,130;600,420") of the screen as it is now, from the screen and from the list itself.
+    #[test]
+    #[ignore = "reads the screen and changes the selection in Explorer"]
+    fn reads_the_points_of_the_screen() {
+        crate::shell::ensure_com();
+        for p in std::env::var("MOON_POINTS").unwrap().split(';') {
+            let (x, y) = p.split_once(',').unwrap();
+            let at = (x.trim().parse().unwrap(), y.trim().parse().unwrap());
+            let pt = POINT { x: at.0, y: at.1 };
+            let list = unsafe { WindowFromPoint(pt) };
+            let automation: IUIAutomation = unsafe { CoCreateInstance(&CUIAutomation, None, CLSCTX_ALL) }.unwrap();
+            let name = |h: anyhow::Result<Hit>| match h {
+                Ok(Hit::Item(e)) => format!("item {:?}", unsafe { e.CurrentName() }.map(|n| n.to_string())),
+                Ok(Hit::Row(n)) => format!("row {n}"),
+                Ok(Hit::Empty(_)) => "empty".into(),
+                Ok(Hit::Other) => "other".into(),
+                Err(e) => format!("error: {e:#}"),
+            };
+            println!("{p}: chain {:?}", chain_at(pt));
+            println!("  screen: {}", name(under_pointer(&automation, list, pt)));
+            println!("  list:   {}", name(in_the_list(&automation, list, pt)));
+            println!("  read:   {:?}", read_click(at).map(|c| (c.folder, c.items)));
+        }
     }
 
     /// The hook goes on and off (as the switch in Settings does), more than once.

@@ -1,0 +1,38 @@
+name: Menu outside
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  try:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: test
+          save-if: false
+      - name: The build before the change
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download 51405344432 -n moon-explorer-x64 -D build
+      - name: The probe
+        run: cargo test -p rf-win --lib --no-run
+      - name: Try it
+        shell: powershell
+        run: |
+          scripts/try-outside-menu.ps1 -Build build/target/release -Out outside-menu -Probe {
+            param($h)
+            $ErrorActionPreference = "Continue"
+            $env:MOON_POINTS = "38,130;38,30;600,420"
+            "=== probe, desktop, covered"; cmd /c "cargo test -q -p rf-win --lib reads_the_points -- --ignored --nocapture 2>&1"
+            [void][W]::ShowWindow($h, 9); [void][W]::SetWindowPos($h, [IntPtr]::Zero, 20, 20, 900, 600, 0x40); Start-Sleep 2
+            $env:MOON_POINTS = "242,177;242,205;600,205;700,480;300,150"
+            "=== probe, explorer, covered"; cmd /c "cargo test -q -p rf-win --lib reads_the_points -- --ignored --nocapture 2>&1"
+          }
