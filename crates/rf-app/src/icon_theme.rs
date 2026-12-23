@@ -1,5 +1,5 @@
-//! Selectable file-icon packs. The default (`Windows`) asks the shell as before; a freedesktop pack
-//! installed in `icon-themes/` overrides generic icons by extension or [`Category`] before the shell request is made.
+//! Selectable file-icon packs. The default is Moon Explorer's own set, inside the program ([`MOON_PACK`], drawn by
+//! `tools/make_file_icons.py`); `Windows` asks the shell; a freedesktop pack installed in `icon-themes/` overrides generic icons by extension or [`Category`] before the shell request is made.
 
 use std::{collections::HashMap, path::{Path, PathBuf}, sync::{Arc, Mutex, OnceLock}, time::SystemTime};
 
@@ -8,6 +8,68 @@ use gpui_kit::RenderImage;
 use crate::icons::Category;
 #[cfg(test)]
 use crate::settings::IconThemePref;
+
+/// The name of the built-in pack, as the settings store it (a pack of this name in `icon-themes/` stays behind it).
+pub const MOON_PACK: &str = "Moon";
+
+/// The built-in icon for a file kind: by its extension, else by its category.
+pub fn moon_icon(cat: Category, ext: &str) -> &'static str {
+    static BY_EXT: OnceLock<HashMap<&'static str, &'static str>> = OnceLock::new();
+    let by_ext = BY_EXT.get_or_init(|| {
+        crate::file_icons::TYPES
+            .lines()
+            .filter(|l| !l.starts_with('#'))
+            .filter_map(|l| l.split_once(':'))
+            .flat_map(|(icon, exts)| exts.split_whitespace().map(move |e| (e, icon)))
+            .collect()
+    });
+    // (a `.ts` that is a video by its content, and the parts of a split archive, whose extension is a number)
+    let by_ext = match cat {
+        Category::Folder => return "folder",
+        Category::Video if ext == "ts" => None,
+        _ => by_ext.get(ext).copied(),
+    };
+    by_ext.unwrap_or(match cat {
+        Category::Folder => "folder",
+        Category::Image => "image",
+        Category::Video => "video",
+        Category::Audio => "audio",
+        Category::Archive => "archive",
+        Category::Code => "code",
+        Category::Document => "document",
+        Category::Spreadsheet => "spreadsheet",
+        Category::Pdf => "pdf",
+        Category::Executable => "app",
+        Category::Text => "text",
+        Category::Other => "file",
+    })
+}
+
+/// The built-in icon for a name: its own, or the freedesktop name the places ask for.
+fn moon_svg(name: &str) -> Option<(&'static str, &'static [u8])> {
+    let own = match name {
+        "inode-directory" | "directory" => "folder",
+        "user-desktop" => "folder-desktop",
+        "folder-download" | "user-downloads" => "folder-downloads",
+        "user-documents" => "folder-documents",
+        "folder-picture" | "user-pictures" => "folder-pictures",
+        "user-music" => "folder-music",
+        "folder-video" | "user-videos" => "folder-videos",
+        "user-home" => "folder-home",
+        "folder-remote" | "network-workgroup" => "folder-network",
+        "network-server" => "server",
+        "drive-harddisk" => "drive",
+        "drive-harddisk-system" => "drive-system",
+        "drive-harddisk-usb" | "drive-removable-media" => "drive-usb",
+        "drive-cdrom" => "drive-optical",
+        "utilities-terminal" => "terminal",
+        "user-trash" => "trash",
+        "user-trash-full" => "trash-full",
+        other => other,
+    };
+    let at = crate::file_icons::ICONS.binary_search_by(|(n, _)| (*n).cmp(own)).ok()?;
+    Some(crate::file_icons::ICONS[at])
+}
 
 /// Rasterize SVGs at the size the row asks for: fixed-size artwork differs from `scalable`.
 fn raster_px(requested: u32) -> u32 {
@@ -175,8 +237,8 @@ fn appearance_pack(pack: &str, dark: bool, packs: &[String]) -> String {
 
 /// Resolve the selected pack through `appearance_pack` once per pack and appearance.
 fn effective_pack(pack: &str) -> String {
-    if pack.is_empty() {
-        return String::new();
+    if pack.is_empty() || pack == MOON_PACK {
+        return pack.to_string();
     }
     let cache = EFFECTIVE_CACHE.get_or_init(|| Mutex::new(HashMap::new()));
     let key = (pack.to_owned(), crate::settings::effective_dark());
@@ -400,6 +462,11 @@ fn read_asset(path: &Path) -> Option<Vec<u8>> {
 }
 
 pub(crate) fn raster_svg_bytes(svg: &[u8], px: u32) -> Option<Arc<RenderImage>> {
+    raster_svg(svg, px, true)
+}
+
+/// `text`: the artwork may hold text, which needs the system's fonts (reading them takes a moment the first time).
+fn raster_svg(svg: &[u8], px: u32, text: bool) -> Option<Arc<RenderImage>> {
     use resvg::{tiny_skia, usvg};
     static FONTS: OnceLock<Arc<usvg::fontdb::Database>> = OnceLock::new();
     let mut opt = usvg::Options::default();
@@ -408,13 +475,15 @@ pub(crate) fn raster_svg_bytes(svg: &[u8], px: u32) -> Option<Arc<RenderImage>> 
         resolve_data: usvg::ImageHrefResolver::default_data_resolver(),
         resolve_string: Box::new(|_, _| None),
     };
-    opt.fontdb = FONTS
-        .get_or_init(|| {
-            let mut db = usvg::fontdb::Database::new();
-            db.load_system_fonts();
-            Arc::new(db)
-        })
-        .clone();
+    if text {
+        opt.fontdb = FONTS
+            .get_or_init(|| {
+                let mut db = usvg::fontdb::Database::new();
+                db.load_system_fonts();
+                Arc::new(db)
+            })
+            .clone();
+    }
     let tree = usvg::Tree::from_data(&svg, &opt).ok()?;
     let px = raster_px(px);
     let scale = px as f32 / tree.size().width().max(tree.size().height()).max(1.);
@@ -529,6 +598,8 @@ pub const FOLDER_NAMES: &[&str] = &["folder", "inode-directory", "directory"];
 pub fn image_names(cat: Category, ext: &str) -> Vec<&'static str> {
     if cat == Category::Folder && ext.is_empty() {
         FOLDER_NAMES.to_vec()
+    } else if crate::settings::icon_theme_pack() == MOON_PACK {
+        vec![moon_icon(cat, &ext.to_ascii_lowercase())]
     } else {
         vec![freedesktop_name(cat, ext)]
     }
@@ -569,6 +640,14 @@ pub fn prewarm(pack: &str) {
     if pack.is_empty() {
         return;
     }
+    if pack == MOON_PACK {
+        for (name, _) in crate::file_icons::ICONS {
+            for px in [crate::image_cache::row_icon_px(), crate::image_cache::ICON_PX] {
+                let _ = image_for_names(pack, &[name], px);
+            }
+        }
+        return;
+    }
     for name in PREWARM_NAMES {
         for px in [crate::image_cache::ICON_PX, 64] {
             let _ = image_for_names(pack, &[name], px);
@@ -579,6 +658,18 @@ pub fn prewarm(pack: &str) {
 /// Look up explicit freedesktop icon names, first match wins. Used for locations (drives, WSL,
 /// Downloads) where a file kind is too generic.
 pub fn image_for_names(pack: &str, names: &[&str], px: u32) -> Option<Arc<RenderImage>> {
+    if pack == MOON_PACK {
+        let (name, svg) = names.iter().find_map(|n| moon_svg(n))?;
+        let cache = DECODE_CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+        // (no path: a path in this cache is never without a separator)
+        let key = format!("moon {name}:{px}");
+        if let Some(hit) = cache.lock().unwrap().get(&key) {
+            return hit.clone();
+        }
+        let img = raster_svg(svg, px, false);
+        cache.lock().unwrap().insert(key, img.clone());
+        return img;
+    }
     let pack = effective_pack(pack);
     let key = (pack.clone(), names.join("\0"), px);
     let path = cached_path(key, || {
@@ -717,6 +808,30 @@ mod tests {
     use super::*;
 
     static SEQ: AtomicU32 = AtomicU32::new(0);
+
+    #[test]
+    fn the_built_in_icons_cover_every_kind_and_place() {
+        assert!(crate::file_icons::ICONS.is_sorted_by(|a, b| a.0 < b.0), "looked up by a binary search");
+        // every icon types.txt names is there, and every place the app asks for by a freedesktop name
+        for line in crate::file_icons::TYPES.lines().filter(|l| !l.starts_with('#')) {
+            let (icon, exts) = line.split_once(':').unwrap();
+            assert!(moon_svg(icon).is_some(), "{icon}");
+            assert!(exts.split_whitespace().all(|e| moon_icon(Category::Other, e) == icon), "{icon}");
+        }
+        let kinds = ["x-", "text-", "image-", "video-", "audio-", "package-", "application-"];
+        for name in PREWARM_NAMES.iter().filter(|n| !kinds.iter().any(|k| n.starts_with(k))) {
+            assert!(moon_svg(name).is_some(), "{name}");
+        }
+        assert_eq!(moon_icon(Category::Pdf, "pdf"), "pdf");
+        assert_eq!(moon_icon(Category::Code, "rs"), "rust");
+        assert_eq!(moon_icon(Category::Archive, "004"), "archive");
+        assert_eq!((moon_icon(Category::Code, "ts"), moon_icon(Category::Video, "ts")), ("typescript", "video"));
+        assert_eq!((moon_icon(Category::Folder, ""), moon_icon(Category::Other, "qqq")), ("folder", "file"));
+        for (name, svg) in crate::file_icons::ICONS {
+            let im = raster_svg(svg, 32, false).unwrap_or_else(|| panic!("{name}"));
+            assert!(im.as_bytes(0).unwrap().chunks_exact(4).filter(|p| p[3] > 200).count() > 200, "{name} is drawn");
+        }
+    }
 
     fn unhex(s: &str) -> Vec<u8> {
         (0..s.len()).step_by(2).map(|i| u8::from_str_radix(&s[i..i + 2], 16).unwrap()).collect()

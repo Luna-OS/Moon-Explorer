@@ -1,4 +1,4 @@
-//! PDF: Windows' own PDF engine (`rf_win::look::pdf`) on a worker thread. Pages are laid out at
+//! PDF: the platform layer's PDF engine (`rf_win::look::pdf`: Windows' own, hayro on Linux) on a worker thread. Pages are laid out at
 //! their real proportions right away and rendered as they scroll into view, at the window's
 //! width; only the pages near the view are kept in memory.
 
@@ -24,6 +24,8 @@ const KEEP: usize = 6;
 const WIDTH_STEP: f32 = 128.0;
 const GAP: f32 = 12.0;
 const PAD: f32 = 16.0;
+/// The margin in the preview pane, whose box has a colour of its own.
+const PANE_PAD: f32 = 10.0;
 
 enum Out {
     Page { page: u32, width: u32, img: Bgra },
@@ -48,7 +50,7 @@ pub struct PdfViewer {
 }
 
 /// A PDF opened by its worker: the page sizes (or why it can't be shown) and the worker's channels.
-struct Opened {
+pub(crate) struct Opened {
     result: Result<Vec<(f32, f32)>, String>,
     req: mpsc::Sender<(u32, u32)>,
     out: futures::channel::mpsc::UnboundedReceiver<Out>,
@@ -57,7 +59,7 @@ struct Opened {
 /// Starts the worker for `path` and waits up to `wait` for it to open the file and report the
 /// page count and the first page's size (the window takes its shape; the other pages' sizes
 /// follow while it is open), not for any rendering.
-fn open_pdf(path: PathBuf, wait: Duration) -> Opened {
+pub(crate) fn open_pdf(path: PathBuf, wait: Duration) -> Opened {
     let (opened_tx, opened_rx) = mpsc::channel::<Result<Vec<(f32, f32)>, String>>();
     let (req, req_rx) = mpsc::channel::<(u32, u32)>();
     let (out_tx, out) = futures::channel::mpsc::unbounded::<Out>();
@@ -182,10 +184,45 @@ pub struct PdfView {
     images: HashMap<u32, (u32, Arc<RenderImage>)>,
     pending: HashSet<(u32, u32)>,
     req: mpsc::Sender<(u32, u32)>,
+    /// In the preview pane: the width the view really has, measured while painting (the window's is not its own there).
+    pane: Option<f32>,
     _task: Task<()>,
 }
 
 impl PdfView {
+    /// The view for the preview pane: the same pages at the pane's width, with the page in view told in a corner.
+    pub(crate) fn for_pane(opened: Opened, cx: &mut Context<Self>) -> Self {
+        let (sizes, error) = match opened.result {
+            Ok(s) if s.is_empty() => (s, Some(t!("Bu PDF'te sayfa yok.").to_string())),
+            Ok(s) => (s, None),
+            Err(e) => (Vec::new(), Some(e)),
+        };
+        let mut v = Self::new(sizes, error, opened.req, opened.out, cx);
+        v.pane = Some(0.);
+        v
+    }
+
+    pub(crate) fn page_count(&self) -> usize {
+        self.sizes.len()
+    }
+
+    /// Height by width of the first page.
+    pub(crate) fn first_ratio(&self) -> Option<f32> {
+        self.sizes.first().map(|(w, h)| h / w.max(1.))
+    }
+
+    /// The pane was measured at another width: every page has another height now, and the page in view stays in view.
+    fn set_pane_width(&mut self, w: f32, cx: &mut Context<Self>) {
+        if self.pane.is_none_or(|old| (old - w).abs() < 0.5) {
+            return;
+        }
+        self.pane = Some(w);
+        let top = self.list.logical_scroll_top();
+        self.list.splice(0..self.sizes.len(), self.sizes.len());
+        self.list.scroll_to(ListOffset { item_ix: top.item_ix, offset_in_item: px(0.) });
+        cx.notify();
+    }
+
     fn new(
         sizes: Vec<(f32, f32)>,
         error: Option<String>,
@@ -220,7 +257,7 @@ impl PdfView {
                 }
             }
         });
-        Self { sizes, error, list, images: HashMap::new(), pending: HashSet::new(), req, _task: task }
+        Self { sizes, error, list, images: HashMap::new(), pending: HashSet::new(), req, pane: None, _task: task }
     }
 
     /// Real sizes of pages that were assumed to be the first page's size: only pages that differ
@@ -255,7 +292,8 @@ impl PdfView {
 
     fn render_page(&mut self, ix: usize, window: &mut Window, _cx: &mut Context<Self>) -> AnyElement {
         let Some(&(pw, ph)) = self.sizes.get(ix) else { return div().into_any_element() };
-        let avail = (f32::from(window.bounds().size.width) - 2.0 * PAD).max(100.0);
+        let (width, pad) = self.pane.map_or((f32::from(window.bounds().size.width), PAD), |w| (w, PANE_PAD));
+        let avail = (width - 2.0 * pad).max(if self.pane.is_some() { 16.0 } else { 100.0 });
         // shown at the window's width, never larger than 2x the page's own size
         let w = avail.min(pw * 2.0);
         let h = w * ph / pw.max(1.0);
@@ -271,8 +309,8 @@ impl PdfView {
             .w_full()
             .flex()
             .justify_center()
-            .pt(px(if ix == 0 { PAD } else { 0. }))
-            .pb(px(if ix + 1 == self.sizes.len() { PAD } else { GAP }))
+            .pt(px(if ix == 0 { pad } else { 0. }))
+            .pb(px(if ix + 1 == self.sizes.len() { pad } else { GAP }))
             .child(
                 div()
                     .w(px(w))
@@ -296,6 +334,45 @@ impl Render for PdfView {
                 .gap_2()
                 .child(Icon::new(L::File).size(px(40.)))
                 .child(div().max_w(px(420.)).text_center().child(e.clone()))
+                .into_any_element();
+        }
+        if let Some(width) = self.pane {
+            let me = cx.entity().downgrade();
+            let (page, pages) = (self.list.logical_scroll_top().item_ix + 1, self.sizes.len());
+            return div()
+                .relative()
+                .size_full()
+                .child(
+                    canvas(
+                        move |bounds, _, cx| {
+                            // (after this frame: a repaint asked for while one is being drawn is dropped)
+                            let me = me.clone();
+                            cx.defer(move |cx| {
+                                let _ = me.update(cx, |v, cx| v.set_pane_width(f32::from(bounds.size.width), cx));
+                            });
+                        },
+                        |_, _, _, _| {},
+                    )
+                    .absolute()
+                    .size_full(),
+                )
+                // (the first frame only measures: pages asked for at a guessed width would be drawn twice)
+                .when(width > 0., |d| d.child(list(self.list.clone(), cx.processor(|this, ix, window, cx| this.render_page(ix, window, cx))).size_full()))
+                .when(pages > 1, |d| {
+                    d.child(
+                        div()
+                            .absolute()
+                            .right(px(8.))
+                            .bottom(px(8.))
+                            .px_2()
+                            .py_0p5()
+                            .rounded_full()
+                            .bg(gpui_kit::rgba(0x15112FCC))
+                            .text_color(gpui_kit::rgb(0xFFFFFF))
+                            .text_xs()
+                            .child(format!("{} / {pages}", page.min(pages))),
+                    )
+                })
                 .into_any_element();
         }
         div()

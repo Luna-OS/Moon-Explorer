@@ -27,6 +27,8 @@ libc.workspace = true
 zip.workspace = true
 roxmltree = "0.20"
 encoding_rs = "0.8"
+# PDF pages (pdf.rs): pure Rust, with the standard fonts inside
+hayro = "0.10"
 # SFTP (sftp.rs, issue 1379): the Windows build's own, pure Rust; the same crates and features as rf-win
 russh = { version = "0.66", default-features = false, features = ["ring", "cipher-aes-ctr", "cipher-aes-gcm", "kex-ecdh", "kex-mlkem", "key-ecdsa", "key-rsa", "key-encryption", "hash-sha1"] }
 russh-sftp = "4"

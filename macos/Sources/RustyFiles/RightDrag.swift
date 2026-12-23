@@ -22,7 +22,7 @@ enum RightDrag {
             let at = view.convert(start, from: nil)
             let items = files.enumerated().map { i, u -> NSDraggingItem in
                 let item = NSDraggingItem(pasteboardWriter: u as NSURL)
-                let icon = NSWorkspace.shared.icon(forFile: u.path)
+                let icon = FileIcons.icon(for: u)
                 let size: CGFloat = 32
                 item.setDraggingFrame(NSRect(x: at.x - size / 2 + CGFloat(i) * 3, y: at.y - size / 2 - CGFloat(i) * 3, width: size, height: size), contents: icon)
                 return item

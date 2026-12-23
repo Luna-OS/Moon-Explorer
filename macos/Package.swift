@@ -25,6 +25,7 @@ let package = Package(
                 .unsafeFlags([rustLib]),
                 .linkedFramework("AppKit"),
                 .linkedFramework("Quartz"),
+                .linkedFramework("PDFKit"),
                 .linkedFramework("CoreWLAN"),
                 .linkedFramework("CoreFoundation"),
                 .linkedLibrary("iconv"),

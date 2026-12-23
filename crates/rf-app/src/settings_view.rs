@@ -774,25 +774,36 @@ pub(crate) fn dropdown_with_disabled<T: Copy + PartialEq + 'static>(
     })
 }
 
-/// Picks a freedesktop pack from `%APPDATA%\moon-explorer\icon-themes`. Picking one switches the icon theme to it; "None" goes back
-/// to the system pictures. The pack list is read when the menu opens, so a newly installed pack shows without a restart.
+/// Picks the file icons: Moon Explorer's own, the system's pictures, or a freedesktop pack from
+/// `%APPDATA%\moon-explorer\icon-themes`. The pack list is read when the menu opens, so a newly installed pack shows without a restart.
 fn icon_pack_dropdown(p: &Palette) -> AnyElement {
     let current = settings::icon_theme_pack();
+    let moon_label: SharedString = format!("Moon Explorer ({})", t!("varsayılan")).into();
     let label: SharedString = if current.is_empty() {
-        t!("Yerel (varsayılan)").into()
+        t!("Sistem simgeleri").into()
+    } else if current == crate::icon_theme::MOON_PACK {
+        moon_label.clone()
     } else {
         current.clone().into()
     };
     select_box("icon-theme-pack", p, label, move |_| {
         crate::icon_theme::refresh_packs();
-        let none_label: SharedString = t!("Yerel (varsayılan)").into();
-        let mut out = vec![Choice::new(none_label, current.is_empty(), |_, cx| {
-            settings::update(cx, |s| {
-                s.icon_theme = IconThemePref::Windows;
-                s.icon_theme_pack.clear();
-            });
-        })];
-        for name in crate::icon_theme::available_packs() {
+        let none_label: SharedString = t!("Sistem simgeleri").into();
+        let mut out = vec![
+            Choice::new(moon_label.clone(), current == crate::icon_theme::MOON_PACK, |_, cx| {
+                settings::update(cx, |s| {
+                    s.icon_theme = IconThemePref::Freedesktop;
+                    s.icon_theme_pack = crate::icon_theme::MOON_PACK.into();
+                });
+            }),
+            Choice::new(none_label, current.is_empty(), |_, cx| {
+                settings::update(cx, |s| {
+                    s.icon_theme = IconThemePref::Windows;
+                    s.icon_theme_pack.clear();
+                });
+            }),
+        ];
+        for name in crate::icon_theme::available_packs().into_iter().filter(|n| n != crate::icon_theme::MOON_PACK) {
             let selected = name == current;
             let pack = name.clone();
             out.push(Choice::new(name, selected, move |_, cx| {
@@ -3496,7 +3507,7 @@ fn appearance(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
             p,
             L::Image,
             t!("İkon teması").into(),
-            Some(t!("Dosya ve klasör simgeleri. Sistem simgelerini kullanır; Freedesktop paketlerini listeden seçin ya da klasörü açın. Paketin varyasyonları varsa ayrıca seçilebilir.").into()),
+            Some(t!("Dosya ve klasör simgeleri: Moon Explorer'ın kendi simgeleri, sistemin simgeleri ya da bu klasöre kurulan bir Freedesktop paketi. Paketin varyasyonları varsa ayrıca seçilebilir.").into()),
             v_flex()
                 .gap_2()
                 .items_start()

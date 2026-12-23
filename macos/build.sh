@@ -74,6 +74,8 @@ grep -v '^#' macos/icons.txt | while read -r name; do
     [ -n "$name" ] && cp "$LUCIDE/$name.svg" "$APP/Contents/Resources/icons/"
 done
 cp "$LUCIDE/../../LICENSE-LUCIDE" "$APP/Contents/Resources/icons/"
+# Moon Explorer's own file and folder icons, and which extension wears which (tools/make_file_icons.py)
+cp -R crates/rf-app/assets/file-icons "$APP/Contents/Resources/"
 
 # The interface in other languages (macos/Localization/<lang>.json)
 python3 macos/tools/l10n.py macos/Sources/RustyFiles macos/Localization "$APP/Contents/Resources"

@@ -2,12 +2,14 @@ import AppKit
 import AVFoundation
 import AVKit
 import ImageIO
+import PDFKit
 import Quartz
 
 /// The preview / details pane at the right of the list (preview.rs): a large picture of the
 /// focused item, its name, and its properties. Quick Look draws the picture, so pictures,
-/// PDFs, text, code, audio and video (playable) show as they do in Finder; a folder shows its
-/// icon and how much is in it. Nothing is read on the main thread.
+/// text, code, audio and video (playable) show as they do in Finder; a folder shows its
+/// icon and how much is in it. A PDF's pages are PDFKit's, to scroll through (Quick Look's
+/// small preview shows the first page only, cut to the box). Nothing is read on the main thread.
 @MainActor
 final class PreviewPane: FlippedView {
     static let minWidth: CGFloat = 220
@@ -16,6 +18,11 @@ final class PreviewPane: FlippedView {
 
     private let visualBox = FlippedView()
     private var quickLook: QLPreviewView?
+    private var pdfView: PDFView?
+    /// The page that says where one is in a PDF of several pages.
+    private let pageLabel = PageBadge()
+    /// Height by width of the shown PDF's first page; nil: no PDF is shown.
+    private var pdfRatio: CGFloat?
     private let iconView = NSImageView()
     private let nameLabel = NSTextField(wrappingLabelWithString: "")
     private let rows = FlippedView()
@@ -86,6 +93,7 @@ final class PreviewPane: FlippedView {
         super.layout()
         let p = Palette.of(self)
         visualBox.layer?.backgroundColor = p.hover.cgColor
+        pdfView?.backgroundColor = p.hover
         scroll.frame = atBottom ? NSRect(x: 0, y: 1, width: bounds.width, height: bounds.height - 1) : NSRect(x: 1, y: 0, width: bounds.width - 1, height: bounds.height)
         emptyIcon.frame = NSRect(x: (bounds.width - 32) / 2, y: bounds.height / 2 - 40, width: 32, height: 32)
         empty.frame = NSRect(x: 12, y: bounds.height / 2, width: bounds.width - 24, height: 20)
@@ -102,7 +110,7 @@ final class PreviewPane: FlippedView {
             // only the picture, as large as the pane
             let w = scroll.contentSize.width, h = scroll.contentSize.height
             visualBox.frame = NSRect(x: 12, y: 12, width: w - 24, height: h - 24)
-            quickLook?.frame = visualBox.bounds
+            layoutVisual()
             iconView.frame = NSRect(x: (w - 24 - 96) / 2, y: (h - 24 - 96) / 2, width: 96, height: 96)
             content.frame = NSRect(x: 0, y: 0, width: w, height: h)
             return
@@ -111,9 +119,10 @@ final class PreviewPane: FlippedView {
         let w = scroll.contentSize.width
         let inner = w - 24
         var y: CGFloat = 12
-        let visualH: CGFloat = 232
+        // a PDF's box has the shape of its page, as far as the pane has room and the name below stays in view
+        let visualH: CGFloat = pdfRatio.map { min(max((inner - 16) * $0 + 16, 232), max(scroll.contentSize.height * 0.72, 232)) } ?? 232
         visualBox.frame = NSRect(x: 12, y: y, width: inner, height: visualH)
-        quickLook?.frame = visualBox.bounds
+        layoutVisual()
         iconView.frame = NSRect(x: (inner - 96) / 2, y: (visualH - 96) / 2, width: 96, height: 96)
         y += visualH + 12
         nameLabel.preferredMaxLayoutWidth = inner
@@ -126,11 +135,19 @@ final class PreviewPane: FlippedView {
         content.frame = NSRect(x: 0, y: 0, width: w, height: max(y, scroll.contentSize.height))
     }
 
+    /// What fills the box: Quick Look's view, or the PDF's pages with the page number in the corner.
+    private func layoutVisual() {
+        quickLook?.frame = visualBox.bounds
+        pdfView?.frame = visualBox.bounds
+        let s = pageLabel.fittingSize
+        pageLabel.frame = NSRect(x: visualBox.bounds.width - s.width - 8, y: visualBox.bounds.height - s.height - 8, width: s.width, height: s.height)
+    }
+
     private func layoutWide() {
         let w = scroll.contentSize.width, h = scroll.contentSize.height
         let side = min(h - 24, 320, w * 0.4)
         visualBox.frame = NSRect(x: 12, y: 12, width: side, height: side)
-        quickLook?.frame = visualBox.bounds
+        layoutVisual()
         iconView.frame = NSRect(x: (side - 96) / 2, y: (side - 96) / 2, width: 96, height: 96)
         let x = 12 + side + 16, inner = w - x - 12
         nameLabel.preferredMaxLayoutWidth = inner
@@ -168,6 +185,7 @@ final class PreviewPane: FlippedView {
         scroll.isHidden = none
         empty.isHidden = !none
         emptyIcon.isHidden = !none
+        closePDF()
         guard let url else {
             quickLook?.previewItem = nil
             return
@@ -179,18 +197,16 @@ final class PreviewPane: FlippedView {
         if folder {
             quickLook?.isHidden = true
             iconView.isHidden = false
-            iconView.image = NSWorkspace.shared.icon(forFile: url.path)
+            iconView.image = FileIcons.icon(for: url)
+        } else if url.pathExtension.lowercased() == "pdf" {
+            quickLook?.isHidden = true
+            quickLook?.previewItem = nil
+            // its icon until the file is read
+            iconView.isHidden = false
+            iconView.image = FileIcons.icon(for: url)
+            openPDF(url)
         } else {
-            if quickLook == nil, let q = QLPreviewView(frame: visualBox.bounds, style: .compact) {
-                q.autostarts = false
-                q.shouldCloseWithWindow = false
-                visualBox.addSubview(q)
-                quickLook = q
-            }
-            quickLook?.isHidden = false
-            iconView.isHidden = true
-            quickLook?.previewItem = url as NSURL
-            if let r = Self.resume, r.url == url { putBack(at: r.at, gen: generation, tries: 20) }
+            showQuickLook(url)
         }
         setProperties(Self.quickProperties(url, folder: folder))
         // the slow ones (folder contents, picture size, duration) come when they are known
@@ -205,6 +221,85 @@ final class PreviewPane: FlippedView {
             }
         }
         needsLayout = true
+    }
+
+    private func showQuickLook(_ url: URL) {
+        if quickLook == nil, let q = QLPreviewView(frame: visualBox.bounds, style: .compact) {
+            q.autostarts = false
+            q.shouldCloseWithWindow = false
+            visualBox.addSubview(q)
+            quickLook = q
+        }
+        quickLook?.isHidden = false
+        iconView.isHidden = true
+        quickLook?.previewItem = url as NSURL
+        if let r = Self.resume, r.url == url { putBack(at: r.at, gen: generation, tries: 20) }
+    }
+
+    // MARK: PDFs
+
+    /// A document read on another thread and handed over whole: nothing there keeps it.
+    private struct ReadPDF: @unchecked Sendable { let document: PDFDocument? }
+
+    /// Reads the PDF off the main thread (a big one, or one on a share) and shows its pages. One
+    /// that is locked or damaged goes to Quick Look, which says so.
+    private func openPDF(_ url: URL) {
+        let gen = generation
+        DispatchQueue.global(qos: .userInitiated).async {
+            let read = ReadPDF(document: PDFDocument(url: url))
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    guard gen == self.generation else { return }
+                    guard let doc = read.document, !doc.isLocked, let first = doc.page(at: 0) else { return self.showQuickLook(url) }
+                    self.showPDF(doc, first: first)
+                }
+            }
+        }
+    }
+
+    private func showPDF(_ doc: PDFDocument, first: PDFPage) {
+        let view = pdfView ?? {
+            let v = PDFView(frame: visualBox.bounds)
+            v.displayMode = .singlePageContinuous
+            v.displaysPageBreaks = true
+            v.pageBreakMargins = NSEdgeInsets(top: 4, left: 8, bottom: 4, right: 8)
+            v.autoScales = true
+            visualBox.addSubview(v)
+            visualBox.addSubview(pageLabel)
+            NotificationCenter.default.addObserver(self, selector: #selector(pdfPageChanged), name: .PDFViewPageChanged, object: v)
+            pdfView = v
+            return v
+        }()
+        view.backgroundColor = Palette.of(self).hover
+        view.isHidden = false
+        iconView.isHidden = true
+        let size = first.bounds(for: .cropBox).size
+        let (w, h) = first.rotation % 180 == 0 ? (size.width, size.height) : (size.height, size.width)
+        pdfRatio = w > 0 && h > 0 ? h / w : 1.414
+        view.document = doc
+        // (a zoom made in the last PDF is not carried into this one)
+        view.autoScales = true
+        properties.append((String(localized: "Pages"), "\(doc.pageCount)"))
+        setProperties(properties)
+        pdfPageChanged()
+        needsLayout = true
+        layoutSubtreeIfNeeded()
+        view.goToFirstPage(nil)
+    }
+
+    private func closePDF() {
+        pdfRatio = nil
+        pdfView?.document = nil
+        pdfView?.isHidden = true
+        pageLabel.isHidden = true
+    }
+
+    @objc private func pdfPageChanged() {
+        guard let doc = pdfView?.document, doc.pageCount > 1 else { return pageLabel.isHidden = true }
+        let page = pdfView?.currentPage.map { doc.index(for: $0) + 1 } ?? 1
+        pageLabel.isHidden = false
+        pageLabel.text = "\(page) / \(doc.pageCount)"
+        layoutVisual()
     }
 
     /// Quick Look's player, when the shown item is a sound or a video it has loaded.
@@ -365,6 +460,22 @@ final class PreviewPane: FlippedView {
             out.append((String(localized: "Tags"), tags.joined(separator: ", ")))
         }
         return out
+    }
+}
+
+/// "2 / 14" in white on a night pill, over the pages of a PDF. The pointer goes through it.
+@MainActor
+private final class PageBadge: NSView {
+    var text = "" { didSet { if text != oldValue { needsDisplay = true } } }
+    private let font = NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .medium)
+
+    override var isFlipped: Bool { true }
+    override var fittingSize: NSSize { NSSize(width: Draw.textWidth(text, font: font) + 18, height: 20) }
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    override func draw(_ dirtyRect: NSRect) {
+        Draw.roundedRect(bounds, radius: bounds.height / 2, fill: NSColor(srgbRed: 0.08, green: 0.07, blue: 0.18, alpha: 0.8))
+        Draw.text(text, in: bounds, font: font, color: .white, align: .center)
     }
 }
 

@@ -24,6 +24,11 @@ not know Turkish, put the English in both places. Do not hand-edit `crates/rf-ap
 - The donation strip (`installer::DONATE_STRIP`) stays off: its messages speak as the upstream author.
 - Nothing may wait on the interface thread: disk, shell and network calls run on a background executor.
 
+## File and folder icons
+
+The Moon icons (`crates/rf-app/assets/file-icons`, `src/file_icons.rs`) are made by `python3 tools/make_file_icons.py`, for all three
+systems: change that script and run it, never the files. `types.txt` there says which extension wears which icon.
+
 ## Staying current with rustyfiles
 
 `tools/upstream.json` names the rustyfiles version we stand on. To take a newer one, never copy files over: run
@@ -33,7 +38,7 @@ git clone https://github.com/gelenmedya/rustyfiles ../rustyfiles     # or fetch 
 python3 tools/upstream_sync.py ../rustyfiles                          # the newest stable tag, merged into the working tree
 ```
 
-on a clean branch, solve the conflicts it lists (our side matters in `theme.rs`, `Theme.swift`, `update_splash.rs`, `sevenzip.rs`, the
+on a clean branch, solve the conflicts it lists (our side matters in `theme.rs`, `icon_theme.rs`, `Theme.swift`, `PreviewPane.swift`, `update_splash.rs`, `sevenzip.rs`, the
 About page and the archive dialog), then run it again with `--review` and account for every line it lists (a call lost in
 a conflict still compiles), try the Linux app on a virtual screen, and look for what the merge cannot see: greys painted beside the Moon palette, links to
 upstream's own site or community, a beta switch, new release files. Take stable tags only, never a beta.

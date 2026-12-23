@@ -12,6 +12,7 @@ use rf_core::{Entry, format};
 
 use crate::icons::{self, Category};
 use crate::image_cache::ImageCache;
+use crate::look::viewers::pdf::PdfView;
 use crate::theme::{self, Palette};
 
 // the same pane laid out for a wide and low box (setting preview_position = bottom)
@@ -112,6 +113,9 @@ pub struct Preview {
     /// Their diff, shown in place of one file's preview once "Karşılaştır" is pressed. It is never made unasked: two files that
     /// have nothing to do with each other would fill the pane with red and green. It goes when the selection changes.
     diff: Option<((PathBuf, PathBuf), Entity<crate::look::viewers::compare::CompareView>)>,
+    /// The PDF shown, as pages to scroll through (`None` inside: still being opened). Opened when the pane first draws it.
+    pdf: Option<(PathBuf, Option<Entity<PdfView>>)>,
+    _pdf_task: Option<Task<()>>,
 }
 
 /// How long the previous picture may stand in for one that is still loading.
@@ -271,6 +275,17 @@ fn pane_ask_px(e: &Entry, want: u32) -> u32 {
     if icons::has_own_icon(e) { want.min(256) } else { want }
 }
 
+/// A PDF on this computer: the pane shows its pages.
+fn is_pdf(e: &Entry) -> bool {
+    !e.is_dir() && !e.is_cloud_placeholder() && e.ext.eq_ignore_ascii_case("pdf")
+}
+
+/// The height that shows a PDF's first page whole in a pane `pane_w` wide, within reason.
+fn pdf_height(pane_w: f32, ratio: f32) -> f32 {
+    // (the pane's padding and the view's own margins)
+    ((pane_w - 24. - 20.) * ratio + 20.).clamp(rf_core::previewpane::PICTURE_DEFAULT_H, 640.)
+}
+
 /// Whether the picture of the file shown may stand in, for a moment, for the next file's: between two files of one kind only
 /// (photo to photo, video to video), as it always did there. Across kinds a video's picture stood over a document (issue 3667).
 fn hold_between_same_kind(shown: &Option<(PathBuf, Entry)>, next: &Option<(PathBuf, Entry)>) -> bool {
@@ -343,6 +358,8 @@ impl Preview {
             ts_video: None,
             pair: None,
             diff: None,
+            pdf: None,
+            _pdf_task: None,
         }
     }
 
@@ -430,6 +447,9 @@ impl Preview {
                     .size_full(),
                 )
                 .into_any_element()
+        } else if let Some(pages) = self.pdf_pages(&path, &e, cx) {
+            self.hide_host();
+            div().size_full().rounded(theme::RADIUS_SM).overflow_hidden().bg(p.hover).child(pages).into_any_element()
         } else if let Some(text) = text {
             self.hide_host();
             div()
@@ -491,7 +511,7 @@ impl Preview {
                     .flex()
                     .items_center()
                     .justify_center()
-                    .child(Icon::new(icons::icon_for(cat)).size(px(160.)).text_color(theme::kind_color(cat, p.dark)))
+                    .child(self.kind_icon(&dir, &e, 160., window, &p, cx))
                     .into_any_element(),
             }
         };
@@ -892,6 +912,47 @@ impl Preview {
             .into_any_element()
     }
 
+    /// The icon of an item without a picture, `size` large: the chosen icon pack's, else the outline glyph of its kind.
+    fn kind_icon(&mut self, dir: &Path, e: &Entry, size: f32, window: &Window, p: &Palette, cx: &mut Context<Self>) -> AnyElement {
+        if !crate::settings::icon_theme_pack().is_empty() {
+            let px_wanted = (size * window.scale_factor()).ceil() as u32;
+            if let Some(im) = self.images.update(cx, |c, cx| c.icon_sized(dir, e, px_wanted, cx)) {
+                return img(im).size(px(size)).flex_shrink_0().object_fit(ObjectFit::Contain).into_any_element();
+            }
+        }
+        let cat = icons::category(e);
+        Icon::new(icons::icon_for(cat)).size(px(size)).flex_shrink_0().text_color(theme::kind_color(cat, p.dark)).into_any_element()
+    }
+
+    /// The pages of the PDF `path`, opening it off the UI thread the first time it is drawn. `None`: no PDF, or not open yet.
+    fn pdf_pages(&mut self, path: &Path, e: &Entry, cx: &mut Context<Self>) -> Option<Entity<PdfView>> {
+        if !is_pdf(e) || self.occluded {
+            return None;
+        }
+        // (an item inside an archive: from its extracted copy, once that is there)
+        let real = self.real_of(path)?;
+        if let Some((shown, view)) = &self.pdf
+            && shown == path
+        {
+            return view.clone();
+        }
+        self.pdf = Some((path.to_path_buf(), None));
+        let path = path.to_path_buf();
+        let work = cx.background_spawn(async move { crate::look::viewers::pdf::open_pdf(real, std::time::Duration::from_secs(60)) });
+        self._pdf_task = Some(cx.spawn(async move |this, cx| {
+            let opened = work.await;
+            let _ = this.update(cx, |pv, cx| {
+                if pv.pdf.as_ref().is_some_and(|(shown, _)| *shown == path) {
+                    let view = cx.new(|cx| PdfView::for_pane(opened, cx));
+                    // (the pane's height and its "Pages" line follow the view)
+                    pv.pdf = Some((path, Some(view)));
+                    cx.notify();
+                }
+            });
+        }));
+        None
+    }
+
     /// Whether `path` should go to a Windows preview handler (Office, PDF, video, fonts…):
     /// everything we don't preview ourselves, when a handler is registered.
     fn wants_handler(&mut self, path: &Path, e: &Entry, cx: &mut Context<Self>) -> bool {
@@ -899,7 +960,8 @@ impl Preview {
             return false;
         }
         let ext = e.ext.to_string();
-        if ext.is_empty() {
+        // (a PDF is drawn by the pane itself, see `pdf_pages`: a handler is there only where a reader registered one)
+        if ext.is_empty() || is_pdf(e) {
             return false;
         }
         // Design files show the picture saved inside them (their thumbnail): CorelDRAW's preview
@@ -1003,7 +1065,12 @@ impl Preview {
             None
         };
         let media = self.media.as_ref().filter(|(mp, _)| mp == path).map_or(&[][..], |(_, list)| list.as_slice());
-        item_property_rows(path, e, folder_size, media)
+        let mut rows = item_property_rows(path, e, folder_size, media);
+        let pages = self.pdf.as_ref().filter(|(shown, _)| shown == path).and_then(|(_, v)| v.as_ref()).map_or(0, |v| v.read(cx).page_count());
+        if pages > 0 && !rows.iter().any(|(k, _)| *k == t!("Sayfa")) {
+            rows.push((t!("Sayfa"), pages.to_string()));
+        }
+        rows
     }
 
     /// The workspace tells the pane every frame where it sits: Some((w, h)) = at the bottom with that box, None = at the right.
@@ -1055,6 +1122,8 @@ impl Preview {
         self._media_task = None;
         self.extra = None;
         self._extra_task = None;
+        self.pdf = None;
+        self._pdf_task = None;
         // (an extraction still running for the previous target stops)
         self.archive_cancel.store(true, std::sync::atomic::Ordering::Relaxed);
         self._archive_task = None;
@@ -1523,7 +1592,10 @@ impl Preview {
             && !self.text.as_ref().is_some_and(|(tp, _)| *tp == path)
             && !self.extra.as_ref().is_some_and(|(xp, _)| *xp == path);
         // The picture's height at the right: dragged from the line under it (issue 1133); a document page starts taller than a picture.
-        let picture_default = if handler { rf_core::previewpane::PICTURE_HANDLER_DEFAULT_H } else { rf_core::previewpane::PICTURE_DEFAULT_H };
+        let pdf = self.pdf_pages(&path, &e, cx);
+        let picture_default = if let Some(ratio) = pdf.as_ref().and_then(|v| v.read(cx).first_ratio()) {
+            pdf_height(cx.global::<crate::settings::Settings>().preview_width, ratio)
+        } else if handler { rf_core::previewpane::PICTURE_HANDLER_DEFAULT_H } else { rf_core::previewpane::PICTURE_DEFAULT_H };
         let picture_h = rf_core::previewpane::stored_picture_height(cx.global::<crate::settings::Settings>().preview_picture_height, picture_default);
         let visual_box: AnyElement = if video_on {
             // our player draws the video here (its own window, kept over this box)
@@ -1564,6 +1636,18 @@ impl Preview {
                     .size_full(),
                 )
                 .into_any_element()
+        } else if let Some(pages) = pdf {
+            self.hide_host();
+            div()
+                .w_full()
+                .map(|d| if fill { d.flex_1().min_h(px(232.)) } else { d.h(px(picture_h)) })
+                .rounded(theme::RADIUS)
+                .overflow_hidden()
+                .bg(p.hover)
+                // (the wheel over the pages turns them and does not scroll the pane behind)
+                .occlude()
+                .child(pages)
+                .into_any_element()
         } else {
             self.hide_host();
             // as many pixels as the pane shows (issue 805: a fixed 384 px picture was blown up in a wide pane or on a 150 % screen)
@@ -1593,7 +1677,7 @@ impl Preview {
                 (Some(im), _) => img(im).w_full().map(|i| if fill { i.h_full() } else { i.h(px(image_h)) }).object_fit(ObjectFit::Contain).into_any_element(),
                 (None, Some(icon)) => img(icon).size(px(128.)).object_fit(ObjectFit::Contain).into_any_element(),
                 (None, None) if preview_win_icons => div().size(px(96.)).flex_shrink_0().into_any_element(),
-                (None, None) => Icon::new(icons::icon_for(cat)).size(px(96.)).flex_shrink_0().text_color(theme::kind_color(cat, p.dark)).into_any_element(),
+                (None, None) => self.kind_icon(&dir, &e, 96., window, &p, cx),
             };
             div()
                 .w_full()

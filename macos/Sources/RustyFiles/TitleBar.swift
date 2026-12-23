@@ -191,7 +191,7 @@ final class TabStripView: HoverView, NSViewToolTipOwner {
             }
             // pl_3, icon 14, gap_2, title, gap_2, close 22, pr_1
             var x = r.minX + 12
-            Draw.icon(t.icon, in: NSRect(x: x, y: r.minY, width: 14, height: r.height), size: 14, color: isActive ? p.accent : p.textSecondary)
+            FileIcons.drawPlace(t.icon, in: NSRect(x: x, y: r.minY, width: 14, height: r.height), size: 14, color: isActive ? p.accent : p.textSecondary)
             x += 14 + 8
             let close = showsClose(i, hoveredTab: hoveredTab)
             let term = showsTerminal(i, hoveredTab: hoveredTab)

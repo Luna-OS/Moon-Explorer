@@ -25,6 +25,7 @@ engine, the features and the speed are rustyfiles'. Moon Explorer adds the Moon 
 - the Moon palette in the night and day themes (night blues, the lavender accent, cream text), instead of Windows' greys and accent
   colour;
 - the Moon Explorer name, icon, wordmark and update splash;
+- its own file and folder icons (`tools/make_file_icons.py`) and PDF pages in the preview pane;
 - updates from this repository's releases.
 
 Moon Explorer now stands on the version named in [`tools/upstream.json`](tools/upstream.json). A newer rustyfiles is brought in

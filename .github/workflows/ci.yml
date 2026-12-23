@@ -108,7 +108,8 @@ jobs:
   mac:
     # The macOS app (macos/, crates/rf-mac): the Rust core's tests, then the app built and packed as the release does it, for Apple
     # silicon and Intel in one (ad-hoc signed: no Developer ID here)
-    runs-on: macos-26
+    # (Intel: the Apple silicon runners were out of capacity for hours; either builds the app for both)
+    runs-on: macos-26-intel
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -130,6 +131,12 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: macos/tools/release.sh
+      - name: Take pictures of the app
+        run: macos/tools/look.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac-look
+          path: macos/build/look
       - uses: actions/upload-artifact@v4
         with:
           name: moon-explorer-mac

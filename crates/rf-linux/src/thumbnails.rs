@@ -5,7 +5,8 @@
 //!    every Linux file manager shares: a folder another program has shown already is there at once, and ours are there for them;
 //! 2. our own decoders (`image`: PNG, JPEG, GIF, WebP, BMP, ICO, TIFF, QOI, with the EXIF orientation applied), written back to
 //!    that cache;
-//! 3. the system's thumbnailers (`<data dir>/thumbnailers/*.thumbnailer`: videos, PDF, office files, fonts, HEIF, whatever is
+//! 3. our own PDF renderer (`pdf`): the first page;
+//! 4. the system's thumbnailers (`<data dir>/thumbnailers/*.thumbnailer`: videos, office files, fonts, HEIF, whatever is
 //!    installed), also written back.
 
 use std::path::{Path, PathBuf};
@@ -22,6 +23,10 @@ pub const DECODABLE: &[&str] = &["png", "jpg", "jpeg", "jpe", "jfif", "gif", "we
 
 pub fn decodable(path: &Path) -> bool {
     ext_of(path).is_some_and(|e| DECODABLE.contains(&e.as_str()))
+}
+
+fn is_pdf(path: &Path) -> bool {
+    ext_of(path).is_some_and(|e| e == "pdf")
 }
 
 fn ext_of(path: &Path) -> Option<String> {
@@ -352,6 +357,8 @@ fn thumbnail_in(root: &Path, path: &Path, size: u32) -> Option<Bgra> {
     let (_, px) = bucket(size);
     let made = if decodable(path) {
         open_oriented(path).ok().map(|i| fit(i, px))
+    } else if is_pdf(path) {
+        crate::pdf::thumbnail(path, px)
     } else if has_system_thumbnailer(path) {
         run_thumbnailer(path, px).map(|i| fit(i, px)).filter(|i| i.width() > 0)
     } else {
@@ -364,7 +371,7 @@ fn thumbnail_in(root: &Path, path: &Path, size: u32) -> Option<Bgra> {
 /// Whether a file with this extension can get a thumbnail.
 pub fn has_provider(ext: &str) -> bool {
     let p = Path::new("x").with_extension(ext);
-    decodable(&p) || has_system_thumbnailer(&p)
+    decodable(&p) || is_pdf(&p) || has_system_thumbnailer(&p)
 }
 
 #[cfg(test)]
