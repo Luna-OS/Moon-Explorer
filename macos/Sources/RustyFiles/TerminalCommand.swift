@@ -1,7 +1,7 @@
 import AppKit
 
-/// Installs and removes the `rf` and `Moon Explorer` shell launchers so folders and files can be
-/// opened from Terminal (for example, `rf .` or `Moon Explorer ~/Projects`).
+/// Installs and removes the `rf` and `moon-explorer` shell launchers so folders and files can be
+/// opened from Terminal (for example, `rf .` or `moon-explorer ~/Projects`).
 @MainActor
 enum TerminalCommand {
     static let commandNames = ["rf", "moon-explorer"]
@@ -43,14 +43,14 @@ enum TerminalCommand {
 
     static var statusDetail: String {
         guard let dir = installedDirectory() else {
-            return String(localized: "Install the “rf” and “Moon Explorer” commands to open folders from Terminal (for example, rf .).")
+            return String(localized: "Install the “rf” and “moon-explorer” commands to open folders from Terminal (for example, rf .).")
         }
         let home = FileManager.default.homeDirectoryForCurrentUser.path
         let display = dir.path.hasPrefix(home) ? "~" + dir.path.dropFirst(home.count) : dir.path
         if dir.path == "/usr/local/bin" {
-            return String(localized: "Installed in \(display). Run rf . or Moon Explorer <path> in Terminal.")
+            return String(localized: "Installed in \(display). Run rf . or moon-explorer <path> in Terminal.")
         }
-        return String(localized: "Installed in \(display). Run rf . or Moon Explorer <path> in Terminal (add \(display) to PATH if needed).")
+        return String(localized: "Installed in \(display). Run rf . or moon-explorer <path> in Terminal (add \(display) to PATH if needed).")
     }
 
     /// Generates a POSIX shell launcher that resolves relative paths against the caller's `$PWD`

@@ -63,6 +63,8 @@ URLS = [
 WORD = re.compile(r"(?<![A-Za-z0-9])rustyfiles(?![A-Za-z0-9])")
 TECH_PREV = set("\\/-.=_%@#$")
 TECH_NEXT = set("-_=\\/@#$")
+# a program's name after these, though a space stands before it
+TECH_BEFORE = re.compile(r"(--bin|Get-Process|Source\d+:)\s+$")
 
 
 def replacement(text, i):
@@ -72,7 +74,11 @@ def replacement(text, i):
     after = text[end + 1] if end + 1 < len(text) else ""
     if prev == "_" or nxt == "_" or (nxt == ":" and after == ":"):
         return "moon_explorer"
-    if prev in TECH_PREV or nxt in TECH_NEXT:
+    # (a macro's module name on a line of its own, `gpui::actions!(\n    rustyfiles,`)
+    line = text[text.rfind("\n", 0, i) + 1 : i]
+    if not line.strip() and text[end : end + 2] == ",\n":
+        return "moon_explorer"
+    if prev in TECH_PREV or nxt in TECH_NEXT or TECH_BEFORE.search(line):
         return "moon-explorer"
     if nxt and nxt in ".:" and after and (after.isalnum() or after in "\\/"):
         return "moon-explorer"

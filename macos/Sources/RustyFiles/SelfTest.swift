@@ -139,17 +139,17 @@ enum SelfTest {
         do {
             let installed = try TerminalCommand.install(into: cliDir, appBundlePath: "/Applications/rusty's files.app")
             let rf = cliDir.appendingPathComponent("rf")
-            let Moon Explorer = cliDir.appendingPathComponent("moon-explorer")
+            let full = cliDir.appendingPathComponent("moon-explorer")
             let script = (try? String(contentsOf: rf, encoding: .utf8)) ?? ""
             check(installed == cliDir
                       && fm.isExecutableFile(atPath: rf.path)
-                      && fm.isExecutableFile(atPath: moon-explorer.path)
+                      && fm.isExecutableFile(atPath: full.path)
                       && TerminalCommand.installedDirectory(in: [cliDir]) == cliDir
                       && script.contains("APP='/Applications/rusty'\\''s files.app'"),
                   "terminal command install writes executable rf and Moon Explorer launchers with escaped app path")
             try TerminalCommand.uninstall(from: [cliDir])
             check(!fm.fileExists(atPath: rf.path)
-                      && !fm.fileExists(atPath: moon-explorer.path)
+                      && !fm.fileExists(atPath: full.path)
                       && TerminalCommand.installedDirectory(in: [cliDir]) == nil,
                   "terminal command uninstall removes both managed launchers")
             try "custom".write(to: rf, atomically: true, encoding: .utf8)
