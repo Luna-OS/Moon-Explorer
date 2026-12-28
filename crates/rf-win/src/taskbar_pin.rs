@@ -103,11 +103,11 @@ fn allowed_within(taskbar: &TaskbarManager, time: Duration) -> anyhow::Result<bo
     }
 }
 
-/// The portable copy's shortcut in the folder `programs`: `moon-explorer.lnk`, unless one of that name starts another copy (the installed
+/// The portable copy's shortcut in the folder `programs`: `Moon Explorer.lnk`, unless one of that name starts another copy (the installed
 /// one's must stay as it is) or cannot be read. One whose program is gone is taken over. `target`: as [`started_by`]; `is_there`:
 /// whether a program is.
 fn link_in(programs: &Path, launcher: &Path, target: &dyn Fn(&Path) -> Option<PathBuf>, is_there: &dyn Fn(&Path) -> bool) -> PathBuf {
-    let link = programs.join("moon-explorer.lnk");
+    let link = programs.join("Moon Explorer.lnk");
     match target(&link) {
         Some(other) if !same_path(&other, launcher) && (other.as_os_str().is_empty() || is_there(&other)) => programs.join("Moon Explorer (portable).lnk"),
         _ => link,
@@ -155,10 +155,10 @@ mod tests {
         let launcher = Path::new(r"D:\Tools\moon-explorer\moon-explorer.exe");
         let gone = Path::new(r"D:\Old\moon-explorer\moon-explorer.exe");
         let named = |there: Option<&'static str>| link_in(programs, launcher, &move |_| there.map(PathBuf::from), &|program| program != gone);
-        assert_eq!(named(None), programs.join("moon-explorer.lnk"), "nothing there yet");
-        assert_eq!(named(Some(r"d:\tools\RustyFiles\moon-explorer.exe")), programs.join("moon-explorer.lnk"), "its own from before");
+        assert_eq!(named(None), programs.join("Moon Explorer.lnk"), "nothing there yet");
+        assert_eq!(named(Some(r"d:\tools\MOON-Explorer\moon-explorer.exe")), programs.join("Moon Explorer.lnk"), "its own from before");
         assert_eq!(named(Some(r"C:\Users\a\AppData\Local\moon-explorer\current\moon-explorer.exe")), programs.join("Moon Explorer (portable).lnk"));
-        assert_eq!(named(gone.to_str()), programs.join("moon-explorer.lnk"), "its own from before the folder moved");
+        assert_eq!(named(gone.to_str()), programs.join("Moon Explorer.lnk"), "its own from before the folder moved");
         assert_eq!(named(Some("")), programs.join("Moon Explorer (portable).lnk"), "one that cannot be read is not ours to replace");
     }
 }

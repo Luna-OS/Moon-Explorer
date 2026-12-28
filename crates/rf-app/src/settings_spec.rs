@@ -815,7 +815,6 @@ pub(crate) const PLACEMENT: &[Place] = {
     p("binary_prefixes", Some(Language), Top),
     // 1.11 Updates
     p("auto_update", Some(Updates), Top),
-    p("beta_updates", Some(Updates), Top),
     p("show_whats_new", Some(Updates), Top),
     p("dismissed_update", Some(Updates), Top),
     // 1.11 Performance
@@ -853,6 +852,8 @@ pub(crate) const PLACEMENT: &[Place] = {
     p("starts", None, Bookkeeping),
     p("adaptive_offered", None, Bookkeeping),
     p("moon_icons_offered", None, Bookkeeping),
+    // (upstream's update channel: Moon Explorer has the stable one only, and no row for it)
+    p("beta_updates", None, Bookkeeping),
     p("background_offered", None, Bookkeeping),
     p("background_notice_due", None, Bookkeeping),
     p("flight_offered", None, Bookkeeping),

@@ -812,10 +812,12 @@ mod tests {
         use rf_ui::look::Popup;
         for (p, card, ground) in [(Palette::light(), 0xFFFFFF, 0xFFFFFF), (Palette::dark(), 0x181338, 0x181338),
             (Palette::black(), 0x0A0A0A, 0x000000)] {
-            assert_eq!(p.popup_fill(Popup::Card, None), hex(card));
-            assert_eq!(p.popup_fill(Popup::Plain, None), hex(ground));
+            // (the tokens write these colours out as hue, saturation and lightness: equal but for the last digits)
+            let same = |a: gpui::Hsla, b: gpui::Hsla| [(a.h, b.h), (a.s, b.s), (a.l, b.l), (a.a, b.a)].iter().all(|(x, y)| (x - y).abs() < 1e-4);
+            assert!(same(p.popup_fill(Popup::Card, None), hex(card)));
+            assert!(same(p.popup_fill(Popup::Plain, None), hex(ground)));
             for surface in [Popup::Acrylic, Popup::Mica, Popup::MicaAlt] {
-                assert_eq!(p.popup_fill(surface, None), gpui::Hsla { a: if ground == 0 { 1. } else { 0.8 }, ..hex(ground) });
+                assert!(same(p.popup_fill(surface, None), gpui::Hsla { a: if ground == 0 { 1. } else { 0.8 }, ..hex(ground) }));
             }
             let fallback = p.popup_fill(Popup::Glass, None);
             assert_eq!(fallback.a, if p.dark { 0.82 } else { 0.86 });

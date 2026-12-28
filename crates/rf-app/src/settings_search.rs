@@ -387,7 +387,6 @@ fn bonus(k: Kind) -> i32 {
 /// Keyed by the setting's title (its Turkish source, as the pages draw it today); a test checks that every title still exists.
 /// The first 33 lines are the search words of origin/main, all kept.
 pub(crate) const WORDS: &[(&str, &str)] = &[
-    ("Güncelleme kanalı", "update channel stable canary nightly beta test builds prerelease güncelleme kanal beta test experimental updates test version new beta test sürümü"),
     ("Pencere arka planı", "glass transparent see-through blur acrylic mica solid screenshot screen sharing cam şeffaf saydam bulanık ekran görüntüsü paylaşım hyperglass liquid glass transparency opacity not transparent opaque obs record recording screen share discord call stream capture black invisible snip kayıt yayın görünmüyor siyah стекло прозрачный размытие акрил слюда непрозрачный скриншот демонстрация экрана"),
     ("Menü arka planı", "glass transparent blur right-click context menu cam şeffaf saydam sağ tık acrylic mica transparency стекло прозрачный размытие контекстное меню правая кнопка"),
     ("Düz Dock (camsız)", "glass transparent see-through blur opaque taskbar screenshot screen sharing cam şeffaf saydam bulanık görev çubuğu ekran görüntüsü hyperglass transparency opacity not transparent obs record recording stream capture invisible black стекло прозрачный размытие непрозрачный панель задач скриншот демонстрация экрана убрать прозрачность"),
@@ -493,7 +492,6 @@ pub(crate) const WORDS: &[(&str, &str)] = &[
 /// The names a setting had before (design 3.6), as people and our own answers still write them: they find it, and the result
 /// says "Renamed from …" (for two versions after a rename, 4.14). A name the setting still has is no news and is not said.
 const OLD_NAMES: &[(&str, &[&str])] = &[
-    ("Güncelleme kanalı", &["Take beta versions too"]),
     ("Programların tepsi simgeleri Dock'ta", &["Let Moon Explorer collect tray icons too"]),
     ("Alt+Tab Moon Explorer'ın pencere değiştiricisini açsın", &["Alt+Tab opens Moon Explorer's window switcher (experimental)"]),
     ("Explorer pencereleri Moon Explorer'a taşınsın", &["Catch Explorer windows", "Explorer windows other programs open", "Folder windows opened in File Explorer", "Explorer'da açılan klasör pencereleri"]),
@@ -595,7 +593,6 @@ const PHRASES: &[(&str, &[&str], &str)] = &[
     ("Alt+Tab Moon Explorer'ın pencere değiştiricisini açsın", &["disable alt tab", "alt tab small", "turn off Moon Explorer alt tab"], "Kapalıyken Windows'un kendi Alt+Tab'ı gelir; Dock çalışmaya devam eder."),
     ("HyperIsland: ses, medya ve aygıtlar için açılan ada (deneysel)", &["media pop up", "volume pop up", "media popup"], ""),
     ("Tüm tepsi simgeleri adada (^ paneli olmadan)", &["tray icons hidden", "icons in ^", "not hidden in the ^"], ""),
-    ("Güncelleme kanalı", &["stayed on the beta", "switching to stable"], "Kararlı'ya dönünce, bir sonraki kararlı sürüm çıkana kadar şimdiki kanalın güncellemeleri gelmeye devam eder."),
     ("Klasör ağacı", &["drives section missing"], "Klasör ağacı açıkken sürücüler ağacın içindedir."),
     ("Düzenini değiştirdiğiniz klasörler kendi düzenini korur", &["columns come back", "folders first does nothing", "layout resets"], "Düzenini değiştirdiğiniz klasörler kendi düzenini korur."),
     ("Hızlıyken gerçek imleci gizle", &["pointer disappears"], ""),
@@ -625,7 +622,6 @@ const POPULAR: &[&str] = &[
     "Düz Dock (camsız)",
     "Simge büyütme",
     "Pencere büyütülünce Dock küçülsün",
-    "Güncelleme kanalı",
     "Dock'u otomatik gizle",
     "Windows görev çubuğu hiç kayarak çıkmasın",
     "Dock için ekranda yer ayır",
@@ -990,7 +986,6 @@ mod tests {
         ("Klasörler, Win+E ve Dosya Gezgini Moon Explorer'ta açılsın", Sub::WindowsExplorer),
         ("Windows kabuğu olarak Moon Explorer (deneysel)", Sub::WindowsExplorer),
         ("Boşluk şunu açsın", Sub::LookWindow),
-        ("Güncelleme kanalı", Sub::Updates),
         ("Düzenini değiştirdiğiniz klasörler kendi düzenini korur", Sub::FilesLayout),
     ];
 
@@ -1077,7 +1072,6 @@ mod tests {
             ("thumbnials", "Küçük resimleri göster"),
             ("taskbar slides up", "Windows görev çubuğu hiç kayarak çıkmasın"),
             ("media pop up", "HyperIsland: ses, medya ve aygıtlar için açılan ada (deneysel)"),
-            ("beta", "Güncelleme kanalı"),
             ("obs", "Pencere arka planı"),
             ("screenshot black", "Pencere arka planı"),
             ("wallpaper engine", "Hareketli duvar kâğıtlarıyla çalış (Wallpaper Engine, Lively)"),
@@ -1085,7 +1079,6 @@ mod tests {
             ("center start", "Görev çubuğu düzeni"),
             ("default file manager", "Klasörler, Win+E ve Dosya Gezgini Moon Explorer'ta açılsın"),
             ("give explorer back", "Moon Explorer nasıl çalışsın"),
-            ("take beta versions too", "Güncelleme kanalı"),
             ("autohdie", "Dock'u otomatik gizle"),
             ("zero growth", "Pencere büyütülünce Dock küçülsün"),
             ("christmas", "Yılbaşı süsleri"),
@@ -1152,7 +1145,6 @@ mod tests {
             ("how can i disable animations entirely? so it doesnt go magnify the icons", "Simge büyütme"),
             ("One bar setting does not work", "Dock için ekranda yer ayır"),
             ("Wallpaper engine not working", "Hareketli duvar kâğıtlarıyla çalış (Wallpaper Engine, Lively)"),
-            ("I tried switching to Stable, but the app stayed on the beta after restart", "Güncelleme kanalı"),
             ("HOW SHOULD MAKE RUSTFILES THE DEFAULT MANAGER AND DISABLE THE FILE EXPLORER", "Klasörler, Win+E ve Dosya Gezgini Moon Explorer'ta açılsın"),
             ("is there a way to replace normal file explorer for this? like when using win + r", "Klasörler, Win+E ve Dosya Gezgini Moon Explorer'ta açılsın"),
             ("how do i stop it from opening.", "Windows başladığında Moon Explorer'ı aç"),

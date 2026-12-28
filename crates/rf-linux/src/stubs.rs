@@ -310,7 +310,7 @@ pub mod default_fm {
     /// window's app id.
     pub fn entry_text(exe: &str) -> String {
         format!(
-            "[Desktop Entry]\nType=Application\nName=RustyFiles\nGenericName=File Manager\nExec=\"{exe}\" %U\nIcon=moon-explorer\nTerminal=false\nCategories=System;FileTools;FileManager;Utility;Core;\nMimeType=inode/directory;\n"
+            "[Desktop Entry]\nType=Application\nName=Moon Explorer\nGenericName=File Manager\nExec=\"{exe}\" %U\nIcon=moon-explorer\nTerminal=false\nCategories=System;FileTools;FileManager;Utility;Core;\nMimeType=inode/directory;\n"
         )
     }
 

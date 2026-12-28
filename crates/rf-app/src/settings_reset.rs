@@ -45,6 +45,7 @@ use crate::settings_nav::Sub;
 /// - `tip_answered_ms`, `tips_done`, `tips_waiting`: the tips already shown or answered.
 /// - `whats_new_seen`: the version whose "What's new" page was already decided on; resetting it would show the page again.
 /// - `disk_list_width`: the disk usage page's divider, as it was last dragged.
+/// - `beta_updates`: upstream's update channel, which nothing in Moon Explorer sets or reads.
 /// - `moon_icons_offered`: the one-time move to Moon Explorer's own icons was made.
 /// - `dock_one_switch`: set once a build with the one switch has read the file; the parts it held off are `migrate`'s business.
 /// - `sidebar_devices_split`: the devices hidden with the drives were given their own switch, once.
@@ -59,7 +60,7 @@ pub(crate) const KEEP_ALWAYS: &[&str] = &[
     "live_wallpaper_offered", "parts_unnamed_in_old_file", "quick_setup_clicked", 
     "seasonal_notice", "seasonal_strip_seen", "star_asked", "starts", "tip_answered_ms", 
     "tips_done", "tips_waiting", "whats_new_seen", 
-    "seasonal_reset_done", "sidebar_devices_split", "moon_icons_offered",
+    "seasonal_reset_done", "sidebar_devices_split", "moon_icons_offered", "beta_updates",
 ];
 
 /// Fields no reset touches: this machine's own history, the same ones an export leaves out

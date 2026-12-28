@@ -515,7 +515,7 @@ mod tests {
             assert_eq!(Some(sub), crate::settings_reset::sub_of_field(t.id), "{}: the tile goes to another page than its home", t.id);
             assert!(t.title.is_some() || crate::settings_view::row_of_id(t.id).is_some_and(|r| r.1.is_some()), "{}: no title", t.id);
         }
-        assert_eq!(MOST_ASKED.len(), 12);
+        assert_eq!(MOST_ASKED.len(), 11);
         for (id, ..) in FEATURES.iter().filter(|f| !f.0.starts_with("org:")) {
             let place = place_of(id).unwrap_or_else(|| panic!("{id} is no setting"));
             assert_ne!(place.role, Role::Bookkeeping, "{id}");
