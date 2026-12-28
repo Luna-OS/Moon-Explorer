@@ -1018,8 +1018,9 @@ mod tests {
                 assert!(!parse(ph).words.is_empty(), "{ph:?} is only little words");
             }
         }
-        // (thirty FAQ rows; the two taskbar-layout switches are one choice since M27)
-        assert_eq!(POPULAR.len(), 29);
+        // (thirty FAQ rows; the two taskbar-layout switches are one choice since M27, and Moon Explorer has no
+        // update channel to choose)
+        assert_eq!(POPULAR.len(), 28);
         assert_eq!(WORDS.iter().map(|w| w.0).collect::<HashSet<_>>().len(), WORDS.len(), "a title twice in the words");
     }
 
@@ -1115,8 +1116,8 @@ mod tests {
         });
         in_lang(Lang::En, |docs| {
             // (an old name says so)
-            let hits = search(docs, "take beta versions too");
-            assert_eq!(hits[0].why, Why::OldName("Take beta versions too"));
+            let hits = search(docs, "background material");
+            assert_eq!(hits[0].why, Why::OldName("Background material"));
             // (the words people use say which one matched)
             assert_eq!(search(docs, "obs")[0].why, Why::Word("obs".into()));
             // (as it was typed, capitals kept)
