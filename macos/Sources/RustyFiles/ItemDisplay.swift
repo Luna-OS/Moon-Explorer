@@ -164,7 +164,9 @@ final class ItemDisplay {
     /// list shows a folder's desktop.ini icon the same way.
     private func ownFolderIcon(_ item: FileItem, path: String) -> NSImage? {
         guard !path.isEmpty else { return nil }
-        let key = "\(path)\u{0}\(item.modifiedMs)" as NSString
+        // (Moon Explorer's icons have marks of their own for Desktop, Downloads and the like: only an icon someone gave the folder counts)
+        let moon = FileIcons.on
+        let key = "\(path)\u{0}\(item.modifiedMs)\u{0}\(moon)" as NSString
         if let hit = ownFolderIcons.object(forKey: key) { return hit as? NSImage }
         let parent = (path as NSString).deletingLastPathComponent
         let local = localParents[parent] ?? {
@@ -172,7 +174,7 @@ final class ItemDisplay {
             localParents[parent] = l
             return l
         }()
-        let icon = local && Self.hasOwnIcon(path) ? NSWorkspace.shared.icon(forFile: path) : nil
+        let icon = local && (moon ? Self.wasGivenIcon(path) : Self.hasOwnIcon(path)) ? NSWorkspace.shared.icon(forFile: path) : nil
         ownFolderIcons.setObject(icon ?? NSNull(), forKey: key)
         return icon
     }
@@ -190,7 +192,11 @@ final class ItemDisplay {
     /// (Customize Folder: a colour, a symbol or an emoji). Standard macOS Home/system folders also
     /// carry their own system icons without xattrs.
     nonisolated static func hasOwnIcon(_ path: String) -> Bool {
-        if standardFolderPaths.contains(path) { return true }
+        standardFolderPaths.contains(path) || wasGivenIcon(path)
+    }
+
+    /// The part of `hasOwnIcon` that is in the item's attributes: someone gave it that icon.
+    nonisolated static func wasGivenIcon(_ path: String) -> Bool {
         var info = [UInt8](repeating: 0, count: 32)
         // finderFlags is big-endian at bytes 8-9; kHasCustomIcon is 0x0400
         if getxattr(path, "com.apple.FinderInfo", &info, 32, 0, XATTR_NOFOLLOW) == 32, info[8] & 0x04 != 0 { return true }
