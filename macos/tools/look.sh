@@ -42,6 +42,11 @@ shot() {
     sleep 12
     screencapture -x "$OUT/$name-screen.png" || true
     for _ in $(seq 60); do kill -0 "$pid" 2>/dev/null || break; sleep 1; done
+    # still there: what it is busy with, and what stands on the screen
+    if kill -0 "$pid" 2>/dev/null; then
+        sample "$pid" 2 -file "$OUT/$name-hang.txt" >/dev/null 2>&1 || true
+        screencapture -x "$OUT/$name-hang.png" || true
+    fi
     kill "$pid" 2>/dev/null || true
     [ -s "$OUT/$name.png" ] || { echo "no picture of $name" >&2; exit 1; }
 }
