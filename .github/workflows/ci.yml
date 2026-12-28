@@ -48,7 +48,7 @@ jobs:
           shared-key: release-x64
           save-if: false
       - name: Release build
-        run: cargo build --release -p rf-app -p rf-dialog
+        run: cargo build --release -p rf-app -p rf-dialog -p rf-launcher
       - name: 7-Zip
         shell: pwsh
         run: scripts/fetch-7zip.ps1 -Arch x64 -Dest target/release/7zip

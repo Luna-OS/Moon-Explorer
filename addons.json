@@ -37,6 +37,42 @@
       "icon": "https://raw.githubusercontent.com/gelenmedya/hyperdownload/main/assets/hyperdownload-256.png"
     },
     {
+      "id": "hyperdrive",
+      "name": "hyperdrive",
+      "version": "1.76.1",
+      "license": "MIT",
+      "by": "rustyfiles",
+      "source": "https://github.com/gelenmedya/hyperdrive",
+      "icon": "https://rclone.org/img/rclone-120x120.png",
+      "summary": "Browse cloud folders and transfer files with Google Drive, OneDrive, Dropbox and other providers, through rclone.",
+      "description": "hyperdrive is rustyfiles' cloud add-on; it runs rclone (MIT, by Nick Craig-Wood and the rclone contributors), downloaded from rclone.org. Open cloud folders in tabs and follow transfers in the Status Center. Removing hyperdrive keeps your accounts in the separate rclone configuration.",
+      "usage": "After installation, turn on Show hyperdrive accounts here. Add an account, then select it in the sidebar.",
+      "files": {
+        "x64": {
+          "url": "https://downloads.rclone.org/v1.76.1/rclone-v1.76.1-windows-amd64.zip",
+          "sha256": "dd427474e0cdb8bf1461c742340c893f153ec7bede92e5c1c80659248ec1dfa8",
+          "size": 31728496
+        },
+        "arm64": {
+          "url": "https://downloads.rclone.org/v1.76.1/rclone-v1.76.1-windows-arm64.zip",
+          "sha256": "66b5f01604aa913284689a6b0c1111523c4d8317d47650232cf995a9fe50f805",
+          "size": 28584004
+        }
+      },
+      "locales": {
+        "zh-Hans": {
+          "summary": "云盘文件浏览与传输工具：基于 rclone，支持 Google Drive、OneDrive、Dropbox 等服务",
+          "description": "hyperdrive 是 rustyfiles 的云盘加载项，基于从 rclone.org 下载的 rclone（MIT 协议，由 Nick Craig-Wood 及 rclone 贡献者开发）。可在标签页中直接打开云盘文件夹，并在状态中心查看传输进度。移除 hyperdrive 时，你的账号仍会保留在独立的 rclone 配置中。",
+          "usage": "安装后在此处开启“显示 hyperdrive 账号”，添加账号即可在侧边栏中选择使用。"
+        },
+        "ko-KR": {
+          "summary": "rclone을 통해 Google Drive, OneDrive, Dropbox 등 다양한 클라우드 서비스의 폴더를 탐색하고 파일을 전송합니다.",
+          "description": "hyperdrive는 rustyfiles의 클라우드 추가 기능입니다. rclone.org에서 다운로드한 rclone(MIT, Nick Craig-Wood 및 rclone 기여자 제작)을 실행합니다. 클라우드 폴더를 탭에서 열고 상태 센터에서 전송 진행 상황을 확인할 수 있습니다. hyperdrive를 제거해도 별도의 rclone 구성에 계정 정보가 남습니다.",
+          "usage": "설치 후 여기에서 hyperdrive 계정 표시 옵션을 켜세요. 계정을 추가한 뒤 탐색 창에서 선택하세요."
+        }
+      }
+    },
+    {
       "id": "hypertask",
       "name": "HyperTask",
       "version": "0.3.0",

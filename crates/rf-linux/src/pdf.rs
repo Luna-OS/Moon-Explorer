@@ -48,6 +48,9 @@ impl std::fmt::Display for PdfError {
 
 impl std::error::Error for PdfError {}
 
+/// Windows' engine keeps a process from ending on some graphics cards; ours holds nothing, so there is nothing to do.
+pub fn end_process_after_use(_code: i32) {}
+
 /// An open PDF.
 pub struct Pdf {
     doc: hayro::hayro_syntax::Pdf,

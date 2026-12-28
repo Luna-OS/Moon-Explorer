@@ -13,13 +13,12 @@ VER="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n1)"
 # RPM orders a pre-release before the final release with '~' (0.7.0 < 1.3.0).
 RPMVER="${VER/-/\~}"
 
-cargo build --release --locked -p rf-app --bin moon-explorer --bin directlook
+cargo build --release --locked -p rf-app --bin moon-explorer
 
 TOP="$ROOT/target/linux-rpm/rpmbuild"
 rm -rf "$TOP"
 mkdir -p "$TOP"/{BUILD,BUILDROOT,RPMS,SOURCES,SPECS,SRPMS}
 install -m 755 target/release/moon-explorer "$TOP/SOURCES/moon-explorer"
-install -m 755 target/release/directlook "$TOP/SOURCES/directlook"
 # 7-Zip, the second archive engine (Moon Zip's): crates/rf-archive/src/sevenzip.rs looks for it here
 case "$(uname -m)" in aarch64) SEVEN=linux-arm64 ;; *) SEVEN=linux-x64 ;; esac
 scripts/fetch-7zip.sh "$SEVEN" "$ROOT/target/7zip-$SEVEN"

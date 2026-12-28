@@ -43,6 +43,8 @@ TEXT_NAMES = {".gitignore", ".gitattributes", "copyright"}
 NOT_TAKEN = re.compile(
     r"^(\.github/|\.signpath/|packaging/msix/|docs/readme/|docs/forum/|tools/splash/|scripts/msix-pack\.ps1$|scripts/vpk-sign\.ps1$"
     r"|AGENTS\.md$|CLAUDE\.md$|CONTRIBUTING\.md$|SECURITY\.md$|README(\.[\w-]+)?\.md$|LICENSE$|addons\.json$|\.gitignore$"
+    # our own "What's new" pages
+    r"|crates/rf-app/whats_new/"
     # our own icon, splash and wordmark
     r"|crates/rf-app/assets/(rustyfiles[\w.-]*|splash[\w.-]*)$|macos/tools/release\.sh$|macos/tools/make-dmg\.sh$)"
 )

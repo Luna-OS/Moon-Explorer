@@ -10,6 +10,7 @@ installing or operating it. The connections it can make are listed here, each wi
 |---|---|---|---|
 | **Updates** from GitHub (`api.github.com`, `github.com`) | Every two hours, only while Settings › About › "Download updates automatically" is on, and when you press "Check for updates" | An ordinary request for the list of releases, then the download of the new version | Turn "Download updates automatically" off. |
 | **Add-on catalogue** from GitHub (`raw.githubusercontent.com`) | When you open Settings › Add-ons, and when you install an add-on | An ordinary request for the catalogue file and the add-on's download | Do not open the Add-ons page |
+| **Cloud folders** (the hyperdrive add-on, Windows) | Only when you install hyperdrive in Settings › Add-ons and add an account | The add-on downloads [rclone](https://rclone.org) from `downloads.rclone.org`. rclone then talks to the cloud service you signed in to; your sign-in stays in rclone's configuration on this PC | Do not install hyperdrive, or remove it there |
 | **Weather in the Dock** from Open-Meteo (`api.open-meteo.com`, `geocoding-api.open-meteo.com`) | Only when the experimental Dock is on AND you typed a city, or turned on "Use my location" (both off by default); every 30 minutes | The city you typed, or your position rounded to about a kilometre | Leave the city empty and "Use my location" off |
 | **Web search** in HyperSearch | Only when you pick "Search the web" | Your search text, to the search engine you chose, in your browser | Do not pick a web result |
 | **Ferry** (files to your other computers) | Only when you turn Ferry on (off by default) | Device discovery and the files you send, on your local network only, directly between your devices | Leave Ferry off |
@@ -21,7 +22,7 @@ Network folders, FTP servers and phones you open are reached because you opened 
 
 When one of the connections above is used, that service's own privacy policy applies:
 [GitHub](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement),
-[Open-Meteo](https://open-meteo.com/en/terms#privacy), and the search engine you chose in Settings.
+[Open-Meteo](https://open-meteo.com/en/terms#privacy), the search engine you chose in Settings, and the cloud service you add to hyperdrive.
 
 ## Uninstalling
 

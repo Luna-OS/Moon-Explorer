@@ -6,7 +6,8 @@
 //! Runs on a worker thread: decoding blocks.
 
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::process::Command;
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
 use rf_convert::{Picture, PictureFormat, PictureOptions};
 

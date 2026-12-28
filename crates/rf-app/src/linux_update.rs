@@ -12,7 +12,7 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
-use gpui_kit::{App, AsyncApp};
+use gpui::{App, AsyncApp};
 use sha2::{Digest, Sha256};
 
 use super::linux_stubs::installer::{REPO, State};
@@ -78,7 +78,7 @@ fn sum_of<'a>(list: &'a str, file: &str) -> Option<&'a str> {
 }
 
 fn get(url: &str, limit: Duration) -> Result<ureq::http::Response<ureq::Body>, String> {
-    let r = crate::addons::agent_with(limit).get(url).header("User-Agent", "moon-explorer").call().map_err(|e| e.to_string())?;
+    let r = crate::addons::agent_with(limit, url).get(url).header("User-Agent", "moon-explorer").call().map_err(|e| e.to_string())?;
     match r.status().as_u16() {
         200 => Ok(r),
         s => Err(format!("HTTP {s}")),
