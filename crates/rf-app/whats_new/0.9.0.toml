@@ -1,0 +1,57 @@
+# The "What's new" page of Moon Explorer 0.9.0 (src/whats_new.rs). One file per release that has something to show; a new file is listed
+# in `FILES` there. `icon` is a name from the `icon_named` table, `action` (optional) a Settings page from `action_place`.
+version = "0.9.0"
+
+[title]
+en = "What's new in Moon Explorer 0.9.0"
+tr = "Moon Explorer 0.9.0'da neler yeni"
+
+[subtitle]
+en = "Settings you can find your way in, your cloud folders in a tab, and faster copying, unpacking and sorting."
+tr = "Yolunuzu bulabildiğiniz Ayarlar, bir sekmede bulut klasörleriniz, daha hızlı kopyalama, arşiv açma ve sıralama."
+
+[[card]]
+icon = "hard-drive"
+action = "addons"
+[card.title]
+en = "Your cloud, in a tab"
+tr = "Bulutunuz bir sekmede"
+[card.text]
+en = "The hyperdrive add-on opens Google Drive, OneDrive, Dropbox and others like folders. It is installed only if you want it: it downloads rclone, and your accounts stay in rclone's configuration on this PC. For Windows."
+tr = "hyperdrive eklentisi Google Drive, OneDrive, Dropbox ve diğerlerini klasör gibi açar. Yalnızca isterseniz kurulur: rclone'u indirir, hesaplarınız bu bilgisayarda rclone yapılandırmasında kalır. Windows için."
+
+[[card]]
+icon = "sparkles"
+[card.title]
+en = "Settings you can find your way in"
+tr = "Yolunuzu bulabildiğiniz Ayarlar"
+[card.text]
+en = "Settings opens on an Overview with what people ask for most and what you changed last. The search understands questions and forgives typos."
+tr = "Ayarlar, en çok sorulanları ve son değiştirdiklerinizi gösteren bir Genel bakışla açılıyor. Arama soruları anlıyor, yazım hatalarını hoş görüyor."
+
+[[card]]
+icon = "zap"
+[card.title]
+en = "Copying, unpacking and sorting take less time"
+tr = "Kopyalama, arşiv açma ve sıralama daha kısa sürüyor"
+[card.text]
+en = "Big files copy faster between two fast drives, archives with thousands of small files unpack sooner, and big folders sort faster."
+tr = "Büyük dosyalar iki hızlı disk arasında daha çabuk kopyalanıyor, binlerce küçük dosyalı arşivler daha çabuk açılıyor, büyük klasörler daha hızlı sıralanıyor."
+
+[[card]]
+icon = "eye"
+[card.title]
+en = "More previews, and every filter in one panel"
+tr = "Daha çok önizleme, her filtre tek panelde"
+[card.text]
+en = "The preview pane reads e-books and can list what is in a folder. Pick files by type, date, size and tag in a panel that stays open while you choose."
+tr = "Önizleme bölmesi e-kitapları okuyor ve bir klasörün içindekileri listeleyebiliyor. Dosyaları, siz seçerken açık kalan bir panelde türe, tarihe, boyuta ve etikete göre seçin."
+
+[[card]]
+icon = "pointer"
+[card.title]
+en = "Split the view with a tab"
+tr = "Görünümü bir sekmeyle bölün"
+[card.text]
+en = "Drag a tab to the edge of a folder, in this window or another one, and the view splits in two."
+tr = "Bir sekmeyi bu pencerede ya da başka bir pencerede klasörün kenarına sürükleyin, görünüm ikiye bölünsün."

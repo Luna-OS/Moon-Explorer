@@ -4,12 +4,12 @@
 
 use std::sync::{Arc, LazyLock};
 
-use gpui_kit::*;
+use gpui::*;
 
 static STARS: LazyLock<Arc<Image>> =
-    LazyLock::new(|| Arc::new(Image::from_bytes(ImageFormat::Png, include_bytes!("../assets/moon-sky-stars.png").to_vec())));
+    LazyLock::new(|| Arc::new(Image::from_bytes(ImageFormat::PNG, include_bytes!("../assets/moon-sky-stars.png").to_vec())));
 static MOON: LazyLock<Arc<Image>> =
-    LazyLock::new(|| Arc::new(Image::from_bytes(ImageFormat::Png, include_bytes!("../assets/moon-sky-moon.png").to_vec())));
+    LazyLock::new(|| Arc::new(Image::from_bytes(ImageFormat::PNG, include_bytes!("../assets/moon-sky-moon.png").to_vec())));
 
 /// The sky's layers, for the bottom of the window's stack.
 pub fn layers() -> [AnyElement; 2] {

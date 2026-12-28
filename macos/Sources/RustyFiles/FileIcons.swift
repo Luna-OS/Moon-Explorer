@@ -89,7 +89,7 @@ enum FileIcons {
     static func icon(for url: URL) -> NSImage {
         let system = { NSWorkspace.shared.icon(forFile: url.path) }
         guard on, let v = try? url.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey, .isVolumeKey]), v.isPackage != true, v.isVolume != true,
-            !ItemDisplay.hasOwnIcon(url.path)
+            !ItemDisplay.wasGivenIcon(url.path)
         else { return system() }
         return (v.isDirectory == true ? folder(url.path) : file(url.pathExtension)) ?? system()
     }

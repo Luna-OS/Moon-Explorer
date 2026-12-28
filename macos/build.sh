@@ -56,24 +56,16 @@ if [ ! -f "$ICNS" ] || [ "$LOGO" -nt "$ICNS" ] || [ macos/tools/make_icon.swift 
 fi
 cp "$ICNS" "$APP/Contents/Resources/AppIcon.icns"
 
-# The Lucide icons the interface draws (the set the Windows app uses, from gpui-kit-assets).
-# That crate belongs to the Windows workspace, not rf-mac, so a Mac that never built the
-# workspace lacks it: cargo fetches it then (issue 760).
-# (its version is the one in Cargo.lock)
-ASSETS="gpui-kit-assets-$(awk '/^name = "gpui-kit-assets"$/ { getline; gsub(/.*= "|"/, ""); print; exit }' Cargo.lock)"
-lucide() { ls -d "${CARGO_HOME:-$HOME/.cargo}"/registry/src/*/"$ASSETS"/assets/icons 2>/dev/null | head -1 || true; }
-LUCIDE="$(lucide)"
-if [ -z "$LUCIDE" ]; then
-    echo "fetching gpui-kit-assets (the icons) with cargo..."
-    cargo fetch --locked --manifest-path Cargo.toml --target "$(rustc -vV | sed -n 's/^host: //p')"
-    LUCIDE="$(lucide)"
-    [ -n "$LUCIDE" ] || { echo "$ASSETS is not in cargo's registry; run: cargo fetch" >&2; exit 1; }
-fi
+# Share Lucide SVGs with Windows without fetching its dependencies on a Mac (issue 760).
+LUCIDE=crates/rf-ui/assets/icons
 mkdir -p "$APP/Contents/Resources/icons"
-grep -v '^#' macos/icons.txt | while read -r name; do
-    [ -n "$name" ] && cp "$LUCIDE/$name.svg" "$APP/Contents/Resources/icons/"
-done
-cp "$LUCIDE/../../LICENSE-LUCIDE" "$APP/Contents/Resources/icons/"
+while IFS= read -r name; do
+    case "$name" in ''|'#'*) continue ;; esac
+    icon="$LUCIDE/$name.svg"
+    [ -f "$icon" ] || icon="macos/icons/$name.svg"
+    cp "$icon" "$APP/Contents/Resources/icons/"
+done < macos/icons.txt
+cp "$LUCIDE/LICENSE-LUCIDE" "$APP/Contents/Resources/icons/"
 # Moon Explorer's own file and folder icons, and which extension wears which (tools/make_file_icons.py)
 cp -R crates/rf-app/assets/file-icons "$APP/Contents/Resources/"
 

@@ -31,7 +31,7 @@ $startMenu = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\moon-
 $desktopLnk = Join-Path ([Environment]::GetFolderPath("Desktop")) "moon-explorer.lnk"
 
 if ($Uninstall) {
-    Get-Process Moon Explorer, directlook -ErrorAction SilentlyContinue | Stop-Process
+    Get-Process moon-explorer, directlook -ErrorAction SilentlyContinue | Stop-Process
     Remove-ItemProperty -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run" -Name "DirectLook" -ErrorAction SilentlyContinue
     # default file manager: only our own overrides (folders must keep opening after uninstall)
     $open = (Get-ItemProperty "$classes\Folder\shell\open\command" -ErrorAction SilentlyContinue).'(default)'
@@ -72,10 +72,11 @@ if ($zip) {
     $dlExe = Join-Path $PSScriptRoot "directlook.exe"
     $dll = Join-Path $PSScriptRoot "moon_explorer_dialog.dll"
     $guard = Join-Path $PSScriptRoot "moon-explorer-shellguard.exe"
+    $elevated = Join-Path $PSScriptRoot "moon-explorer-elevated.exe"
 } else {
     if (-not $NoBuild) {
         Push-Location $root
-        cargo build --release -p rf-app -p rf-dialog -p rf-shellguard
+        cargo build --release -p rf-app -p rf-dialog -p rf-shellguard -p rf-launcher -p rf-elevate
         if ($LASTEXITCODE -ne 0) { Pop-Location; throw "The build failed." }
         Pop-Location
     }
@@ -84,11 +85,13 @@ if ($zip) {
     $dll = Join-Path $root "target\release\moon_explorer_dialog.dll"
     # (the Dock hides Windows' taskbar through it, and gives it back if the Dock stops: issue 445)
     $guard = Join-Path $root "target\release\moon-explorer-shellguard.exe"
+    # (the switch "Features that need administrator rights" sets this helper up: without it beside the app the switch stays off)
+    $elevated = Join-Path $root "target\release\moon-explorer-elevated.exe"
 }
-foreach ($e in @($exe, $dlExe, $dll)) { if (-not (Test-Path $e)) { throw "Not found: $e (build with: cargo build --release -p rf-app -p rf-dialog -p rf-shellguard)" } }
+foreach ($e in @($exe, $dlExe, $dll)) { if (-not (Test-Path $e)) { throw "Not found: $e (build with: cargo build --release -p rf-app -p rf-dialog -p rf-shellguard -p rf-launcher -p rf-elevate)" } }
 
 New-Item -ItemType Directory $dest -Force | Out-Null
-$running = @(Get-Process Moon Explorer, directlook -ErrorAction SilentlyContinue)
+$running = @(Get-Process moon-explorer, directlook -ErrorAction SilentlyContinue)
 $running | Stop-Process -Force -ErrorAction SilentlyContinue
 # Stop-Process doesn't wait: the exe stays locked until the process is really gone
 $running | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
@@ -104,6 +107,11 @@ if (Test-Path $guard) {
     try { Copy-Item $guard $dest -Force -ErrorAction Stop }
     catch { Write-Warning "moon-explorer-shellguard.exe was not replaced (in use?): $_" }
 } else { Write-Warning "moon-explorer-shellguard.exe not found: without it the Dock cannot hide Windows' taskbar" }
+# the administrator helper (a release zip of an older version may not have it)
+if (Test-Path $elevated) {
+    try { Copy-Item $elevated $dest -Force -ErrorAction Stop }
+    catch { Write-Warning "moon-explorer-elevated.exe was not replaced (in use?): $_" }
+} else { Write-Warning "moon-explorer-elevated.exe not found: without it the administrator switch in Settings cannot be turned on" }
 # The dialog DLL may be loaded in running apps (when Open/Save dialogs are on): a loaded DLL
 # can't be overwritten but can be renamed. Apps keep the old one; new dialogs load the new.
 Get-ChildItem $dest -Filter "moon_explorer_dialog.old-*.dll" -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue

@@ -184,7 +184,7 @@ pub(crate) fn parse_listing(text: &str) -> Vec<ArchiveEntry> {
         let Some((key, value)) = line.split_once(" = ").or_else(|| line.strip_suffix(" =").map(|k| (k, ""))) else { continue };
         if key == "Path" {
             out.extend(cur.take());
-            cur = Some(ArchiveEntry { path: value.replace('\\', "/"), size: 0, packed: 0, is_dir: false, modified_ms: 0, encrypted: false });
+            cur = Some(ArchiveEntry { path: value.replace('\\', "/"), size: 0, packed: 0, is_dir: false, modified_ms: 0, encrypted: false, is_link: false });
             continue;
         }
         let Some(e) = cur.as_mut() else { continue };
@@ -193,6 +193,8 @@ pub(crate) fn parse_listing(text: &str) -> Vec<ArchiveEntry> {
             "Attributes" => e.is_dir |= value.starts_with('D'),
             "Size" => e.size = value.parse().unwrap_or(0),
             "Packed Size" => e.packed = value.parse().unwrap_or(0),
+            // (a tree inside a disk image or a SquashFS: the target of the link)
+            "Symbolic Link" => e.is_link = !value.is_empty(),
             "Encrypted" => e.encrypted = value == "+",
             "Modified" => e.modified_ms = local_ms(value).unwrap_or(0),
             _ => {}
@@ -545,8 +547,8 @@ mod tests {
         let opts = CompressOptions { method: Some(Method::Deflate64), password: Some("moon".into()), ..CompressOptions::default() };
         let st = crate::compress_with(&src, &d.join("d.zip"), Format::Zip, 7, &opts, &mut no_progress, &|| false).unwrap();
         let out = d.join("out");
-        let read = Options { password: Some("moon".into()), ..Options::default() };
-        extract(&st.path, &out, read.password.as_deref(), &[], 0, &mut no_progress, &|| false).unwrap();
+        let read = Options { password: Some("moon".to_string().into()), ..Options::default() };
+        extract(&st.path, &out, read.password.as_ref().map(|p| p.as_str()), &[], 0, &mut no_progress, &|| false).unwrap();
         assert_eq!(fs::read(out.join("a.txt")).unwrap(), b"hello moon");
         assert!(test(&st.path, None, &mut no_progress, &|| false).unwrap_err().downcast_ref::<PasswordError>().is_some());
 

@@ -13,7 +13,7 @@ DEBVER="${VER/-/\~}"
 # The package is for the machine that builds it: cargo builds for the host (issue 3943: arm64 too).
 DEBARCH="$(dpkg --print-architecture)"
 
-cargo build --release --locked -p rf-app --bin moon-explorer --bin directlook
+cargo build --release --locked -p rf-app --bin moon-explorer
 
 OUT_DIR="$ROOT/target/linux-deb"
 STAGE="$OUT_DIR/moon_explorer_${DEBVER}_${DEBARCH}"
@@ -26,7 +26,6 @@ mkdir -p "$STAGE/DEBIAN" \
          "$STAGE/usr/share/doc/moon-explorer"
 
 install -m 755 target/release/moon-explorer "$STAGE/usr/bin/moon-explorer"
-install -m 755 target/release/directlook "$STAGE/usr/bin/directlook"
 # 7-Zip, the second archive engine (Moon Zip's): crates/rf-archive/src/sevenzip.rs looks for it here
 case "$DEBARCH" in arm64) SEVEN=linux-arm64 ;; *) SEVEN=linux-x64 ;; esac
 scripts/fetch-7zip.sh "$SEVEN" "$ROOT/target/7zip-$SEVEN"

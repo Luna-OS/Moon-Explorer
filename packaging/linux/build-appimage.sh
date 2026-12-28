@@ -49,7 +49,7 @@ fetch "$TOOL_URL" "$TOOL" "$TOOL_SHA256"
 chmod +x "$TOOL"
 fetch "$RUNTIME_URL" "$RUNTIME" "$RUNTIME_SHA256"
 
-cargo build --release --locked -p rf-app --bin moon-explorer --bin directlook
+cargo build --release --locked -p rf-app --bin moon-explorer
 
 OUT_DIR="$ROOT/target/linux-appimage"
 APPDIR="$OUT_DIR/MoonExplorer.AppDir"
@@ -61,7 +61,6 @@ mkdir -p "$APPDIR/usr/bin" \
          "$APPDIR/usr/share/doc/moon-explorer"
 
 install -m 755 target/release/moon-explorer "$APPDIR/usr/bin/moon-explorer"
-install -m 755 target/release/directlook "$APPDIR/usr/bin/directlook"
 # 7-Zip, the second archive engine (Moon Zip's): crates/rf-archive/src/sevenzip.rs looks for it here
 case "$MACHINE" in aarch64) SEVEN=linux-arm64 ;; *) SEVEN=linux-x64 ;; esac
 scripts/fetch-7zip.sh "$SEVEN" "$ROOT/target/7zip-$SEVEN"
@@ -75,7 +74,7 @@ cp "$APPDIR/moon-explorer.png" "$APPDIR/.DirIcon"
 
 # The root desktop entry is what AppImage integration installs: Exec is the bare program
 # name, which AppRun resolves from the bundled usr/bin.
-sed 's|^Exec=.*|Exec=moon-explorer|' packaging/linux/moon-explorer.desktop > "$APPDIR/moon-explorer.desktop"
+sed 's|^Exec=.*|Exec=moon-explorer %U|' packaging/linux/moon-explorer.desktop > "$APPDIR/moon-explorer.desktop"
 cp "$APPDIR/moon-explorer.desktop" "$APPDIR/usr/share/applications/moon-explorer.desktop"
 
 cat > "$APPDIR/AppRun" <<'EOF'

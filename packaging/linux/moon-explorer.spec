@@ -8,7 +8,6 @@ Summary:        A fast file manager, calmly under the moon
 License:        MIT
 URL:            https://github.com/Luna-OS/Moon-Explorer
 Source0:        moon-explorer
-Source1:        directlook
 Source2:        moon-explorer.desktop
 Source3:        moon-explorer.png
 Source4:        moon-explorer.svg
@@ -42,7 +41,6 @@ Based on rustyfiles by Özer Güzel (MIT). Windows-only integrations are left ou
 rm -rf %{buildroot}
 install -d %{buildroot}%{_bindir}
 install -m 0755 %{SOURCE0} %{buildroot}%{_bindir}/moon-explorer
-install -m 0755 %{SOURCE1} %{buildroot}%{_bindir}/directlook
 install -d %{buildroot}%{_datadir}/applications
 install -m 0644 %{SOURCE2} %{buildroot}%{_datadir}/applications/moon-explorer.desktop
 install -d %{buildroot}%{_datadir}/icons/hicolor/256x256/apps
@@ -57,7 +55,6 @@ install -m 0755 %{SOURCE6} %{buildroot}/usr/lib/moon-explorer/7zz
 
 %files
 %{_bindir}/moon-explorer
-%{_bindir}/directlook
 %{_datadir}/applications/moon-explorer.desktop
 %{_datadir}/icons/hicolor/256x256/apps/moon-explorer.png
 %{_datadir}/icons/hicolor/scalable/apps/moon-explorer.svg

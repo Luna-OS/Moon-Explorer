@@ -43,6 +43,8 @@ TEXT_NAMES = {".gitignore", ".gitattributes", "copyright"}
 NOT_TAKEN = re.compile(
     r"^(\.github/|\.signpath/|packaging/msix/|docs/readme/|docs/forum/|tools/splash/|scripts/msix-pack\.ps1$|scripts/vpk-sign\.ps1$"
     r"|AGENTS\.md$|CLAUDE\.md$|CONTRIBUTING\.md$|SECURITY\.md$|README(\.[\w-]+)?\.md$|LICENSE$|addons\.json$|\.gitignore$"
+    # our own "What's new" pages
+    r"|crates/rf-app/whats_new/"
     # our own icon, splash and wordmark
     r"|crates/rf-app/assets/(rustyfiles[\w.-]*|splash[\w.-]*)$|macos/tools/release\.sh$|macos/tools/make-dmg\.sh$)"
 )
@@ -61,6 +63,8 @@ URLS = [
 WORD = re.compile(r"(?<![A-Za-z0-9])rustyfiles(?![A-Za-z0-9])")
 TECH_PREV = set("\\/-.=_%@#$")
 TECH_NEXT = set("-_=\\/@#$")
+# a program's name after these, though a space stands before it
+TECH_BEFORE = re.compile(r"(--bin|Get-Process|Source\d+:)\s+$")
 
 
 def replacement(text, i):
@@ -70,7 +74,11 @@ def replacement(text, i):
     after = text[end + 1] if end + 1 < len(text) else ""
     if prev == "_" or nxt == "_" or (nxt == ":" and after == ":"):
         return "moon_explorer"
-    if prev in TECH_PREV or nxt in TECH_NEXT:
+    # (a macro's module name on a line of its own, `gpui::actions!(\n    rustyfiles,`)
+    line = text[text.rfind("\n", 0, i) + 1 : i]
+    if not line.strip() and text[end : end + 2] == ",\n":
+        return "moon_explorer"
+    if prev in TECH_PREV or nxt in TECH_NEXT or TECH_BEFORE.search(line):
         return "moon-explorer"
     if nxt and nxt in ".:" and after and (after.isalnum() or after in "\\/"):
         return "moon-explorer"
